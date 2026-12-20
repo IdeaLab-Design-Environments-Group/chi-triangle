@@ -23,14 +23,14 @@ struct node {
     int source_id{-1};          // index into the exported holes, hingeSlots or pogoPairs, else -1
 };
 
-enum class edge_kind { run, flip, hinge, pogo, pad };
+enum class edge_kind { run, through, hinge, pogo, pad };
 
 struct edge {
     int a{};
     int b{};
     edge_kind kind{edge_kind::run};
     layer_side side{layer_side::none};  // runs and pad links only
-    double length{};                     // flat length, 0 for flips and hinge crossings
+    double length{};                     // flat length, 0 for throughs and hinge crossings
     double field_angle{};                // angle to the nearest field direction, runs only
 };
 

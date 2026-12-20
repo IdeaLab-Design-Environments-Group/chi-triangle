@@ -63,11 +63,33 @@ export interface HingeSlot {
 export interface PogoPair {
   id: number;
   seam: number;
+  connector: number;
+  index: number;
   pin: Anchor;
   pad: Anchor;
   pos3d: Vec3;
   axisAngle: number;
   net: NetName | null;
+}
+
+export interface Housing {
+  face: number;
+  pos: Vec2;
+  dir: Vec2;
+}
+
+export interface PogoConnector {
+  id: number;
+  seam: number;
+  pins: number;
+  male: Housing;
+  female: Housing;
+  length: number;
+  width: number;
+  magnetDiameter: number;
+  pairs: readonly number[];
+  pinNets: readonly (NetName | null)[];
+  used: boolean;
 }
 
 export interface Component {
@@ -79,7 +101,7 @@ export interface Component {
 }
 
 export interface Segment {
-  kind: 'run' | 'flip' | 'hinge' | 'pogo' | 'pad';
+  kind: 'run' | 'through' | 'hinge' | 'pogo' | 'pad';
   side: Side | null;
   a: Anchor;
   b: Anchor;
@@ -107,13 +129,14 @@ export interface Verification {
 
 export interface RouteResult {
   version: 1;
-  params: Record<string, number>;
+  params: Record<string, number | readonly number[]>;
   faces: readonly Face[];
   field: readonly FieldSample[];
   lanes: readonly Lane[];
   holes: readonly Hole[];
   hingeSlots: readonly HingeSlot[];
   pogoPairs: readonly PogoPair[];
+  pogoConnectors: readonly PogoConnector[];
   components: readonly Component[];
   nets: readonly Net[];
   verification: Verification;
@@ -127,4 +150,7 @@ export interface RouteParams {
   wPogo: number;
   wirePitch: number;
   pogoPitch: number;
+  pogoPins: SeamPins;
 }
+
+export type SeamPins = [number, number, number];

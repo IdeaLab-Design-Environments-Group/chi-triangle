@@ -51,6 +51,7 @@ struct board {
     tet_net net;
     std::vector<face_field> fields;
     std::vector<face_lanes> lanes;
+    std::vector<pogo_connector> connectors;
     std::vector<pogo_pair> pogos;
     std::vector<int> pogo_pin_nodes;
     std::vector<int> pogo_pad_nodes;

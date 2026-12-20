@@ -62,14 +62,14 @@ TEST_F(BoardTest, TerminalsCoverEveryPadBatteryFirst)
 TEST_F(BoardTest, HoleSidesShareResourceAndFlip)
 {
     const auto& g = b().graph;
-    std::set<std::pair<int, int>> flips;
+    std::set<std::pair<int, int>> throughs;
     for (const auto& e : g.edges)
-        if (e.kind == edge_kind::flip) flips.insert({std::min(e.a, e.b), std::max(e.a, e.b)});
+        if (e.kind == edge_kind::through) throughs.insert({std::min(e.a, e.b), std::max(e.a, e.b)});
     for (const auto& h : b().holes) {
         EXPECT_EQ(g.nodes[h.top_node].resource, g.nodes[h.bottom_node].resource);
         EXPECT_EQ(g.nodes[h.top_node].side, chitri::layer_side::top);
         EXPECT_EQ(g.nodes[h.bottom_node].side, chitri::layer_side::bottom);
-        EXPECT_TRUE(flips.count({std::min(h.top_node, h.bottom_node), std::max(h.top_node, h.bottom_node)}));
+        EXPECT_TRUE(throughs.count({std::min(h.top_node, h.bottom_node), std::max(h.top_node, h.bottom_node)}));
     }
 }
 
@@ -120,6 +120,15 @@ TEST_F(BoardTest, PogoEdgesJoinPinAndPad)
         }
     EXPECT_EQ(pogo_edges, static_cast<int>(b().pogos.size()));
     EXPECT_GT(pogo_edges, 0);
+}
+
+TEST_F(BoardTest, NoHoleUnderAConnectorHousing)
+{
+    const chitri::params p;
+    ASSERT_FALSE(b().connectors.empty());
+    for (const auto& h : b().holes)
+        for (const auto& c : b().connectors)
+            EXPECT_FALSE(chitri::pogo_covers(c, h.face, h.pos, p.holeDiameter / 2, p));
 }
 
 TEST_F(BoardTest, EveryTerminalReachableIgnoringCapacity)

@@ -31,7 +31,7 @@ TEST(EdgeCost, HingeAndPogoAddFixedCost)
     p.wPogo = 20;
     EXPECT_NEAR(chitri::edge_cost(edge{0, 1, edge_kind::hinge, {}, 0, 0}, p), 5, 1e-12);
     EXPECT_NEAR(chitri::edge_cost(edge{0, 1, edge_kind::pogo, {}, 0, 0}, p), 20, 1e-12);
-    EXPECT_NEAR(chitri::edge_cost(edge{0, 1, edge_kind::flip, {}, 0, 0}, p), 0, 1e-12);
+    EXPECT_NEAR(chitri::edge_cost(edge{0, 1, edge_kind::through, {}, 0, 0}, p), 0, 1e-12);
 }
 
 }  // namespace

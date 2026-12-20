@@ -1,5 +1,7 @@
 #include "chitri/params.hpp"
 
+#include <stdexcept>
+
 #include <nlohmann/json.hpp>
 
 namespace chitri {
@@ -13,7 +15,12 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "wField", p.wField);
     visit(j, "wHinge", p.wHinge);
     visit(j, "wPogo", p.wPogo);
+    visit(j, "pogoPins", p.pogoPins);
     visit(j, "pogoPitch", p.pogoPitch);
+    visit(j, "pogoHousingEnd", p.pogoHousingEnd);
+    visit(j, "pogoHousingWidth", p.pogoHousingWidth);
+    visit(j, "pogoMagnetDiameter", p.pogoMagnetDiameter);
+    visit(j, "pogoConnectorGap", p.pogoConnectorGap);
     visit(j, "pogoCornerInset", p.pogoCornerInset);
     visit(j, "pogoMaxAxisAngle", p.pogoMaxAxisAngle);
     visit(j, "pogoPinSetback", p.pogoPinSetback);
@@ -46,6 +53,8 @@ void from_json(const nlohmann::json& j, params& p)
     each_field(j, p, [](const nlohmann::json& in, const char* key, auto& v) {
         if (in.contains(key)) in.at(key).get_to(v);
     });
+    for (const int n : p.pogoPins)
+        if (n < 2 || n > 5) throw std::invalid_argument("pogoPins must be 2 to 5 per seam");
 }
 
 }  // namespace chitri

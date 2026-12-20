@@ -67,10 +67,19 @@ public:
         return out;
     }
 
+    // Every candidate housing keeps its footprint free, populated or not.
+    bool under_connector(int face, const vec2& pos) const
+    {
+        return std::any_of(b_.connectors.begin(), b_.connectors.end(), [&](const pogo_connector& c) {
+            return pogo_covers(c, face, pos, p_.holeDiameter / 2, p_);
+        });
+    }
+
     void add_holes()
     {
         for (const face_lanes& fl : b_.lanes)
             for (const vec2& pos : fl.holes) {
+                if (under_connector(fl.face, pos)) continue;
                 const int id = static_cast<int>(b_.holes.size());
                 const int r = new_resource();
                 hole_site h;
@@ -78,7 +87,7 @@ public:
                 h.pos = pos;
                 h.top_node = add_node(node_kind::hole, fl.face, layer_side::top, pos, r, id);
                 h.bottom_node = add_node(node_kind::hole, fl.face, layer_side::bottom, pos, r, id);
-                add_edge(h.top_node, h.bottom_node, edge_kind::flip, layer_side::none, 0, 0);
+                add_edge(h.top_node, h.bottom_node, edge_kind::through, layer_side::none, 0, 0);
                 b_.holes.push_back(h);
             }
         const double reach = run_reach_pitches * p_.wirePitch;
@@ -214,7 +223,9 @@ board build_board(const params& p)
 {
     board b;
     b.net = make_tet_net(p.L);
-    b.pogos = pogo_candidates(b.net, p);
+    pogo_set pogo = pogo_candidates(b.net, p);
+    b.connectors = std::move(pogo.connectors);
+    b.pogos = std::move(pogo.pairs);
     for (const face& f : b.net.faces) {
         b.fields.push_back(compute_field(f, p));
         b.lanes.push_back(build_lanes(f, b.fields.back(), p));

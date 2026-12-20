@@ -1,7 +1,7 @@
-import { CLOTH, COPPER, HINGE, IDLE_COLOR, MASK, NET_COLOR, SEAM, TILE, BATTERY } from './colors';
-import { insetTriangle } from './geometry';
+import { BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, IDLE_COLOR, MAGNET, MASK, NET_COLOR, SEAM, TILE } from './colors';
+import { insetTriangle, magnetOffset, stadium } from './geometry';
 import { el } from './svg';
-import type { Face, RouteResult, Vec2 } from './types';
+import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
 
 export interface Layers {
   field: boolean;
@@ -81,15 +81,34 @@ function drawHoles(g: Element, r: RouteResult, layers: Layers): void {
   }
 }
 
-function drawPogo(g: Element, r: RouteResult, layers: Layers): void {
-  for (const p of r.pogoPairs) {
-    if (p.net === null && !layers.pogoCandidates) continue;
-    const color = p.net ? NET_COLOR[p.net] : IDLE_COLOR;
-    const [px, py] = p.pin.pos;
-    const [qx, qy] = p.pad.pos;
-    el('line', { x1: px, y1: py, x2: qx, y2: qy, stroke: color, 'stroke-width': 0.2, 'stroke-dasharray': '0.8 0.8', 'stroke-opacity': 0.6 }, g);
-    el('circle', { cx: px, cy: py, r: 0.7, fill: color }, g);
-    el('circle', { cx: qx, cy: qy, r: 0.8, fill: MASK, stroke: color, 'stroke-width': 0.25 }, g);
+function drawHousing(g: Element, c: PogoConnector, h: Housing, fill: string, pitch: number): void {
+  el('polygon', { points: pointsAttr(stadium(h.pos, h.dir, c.length, c.width)), fill }, g);
+  const m = magnetOffset(c.length, c.pins, pitch);
+  for (const end of [-1, 1]) {
+    el('circle', { cx: h.pos[0] + h.dir[0] * m * end, cy: h.pos[1] + h.dir[1] * m * end, r: c.magnetDiameter / 2, fill: MAGNET }, g);
+  }
+}
+
+function drawConnectors(g: Element, r: RouteResult, layers: Layers): void {
+  const pitch = typeof r.params.pogoPitch === 'number' ? r.params.pogoPitch : 2.54;
+  for (const c of r.pogoConnectors) {
+    if (!c.used && !layers.pogoCandidates) continue;
+    const group = el('g', { opacity: c.used ? 1 : 0.35 }, g);
+    drawHousing(group, c, c.male, HOUSING, pitch);
+    drawHousing(group, c, c.female, HOUSING_FEMALE, pitch);
+    c.pairs.forEach((id, k) => {
+      const p = r.pogoPairs[id]!;
+      const net = c.pinNets[k] ?? null;
+      const ring = net === null ? 'none' : NET_COLOR[net];
+      el('circle', { cx: p.pin.pos[0], cy: p.pin.pos[1], r: 0.55, fill: GOLD, stroke: ring, 'stroke-width': 0.3 }, group);
+      el('rect', { x: p.pad.pos[0] - 0.6, y: p.pad.pos[1] - 0.6, width: 1.2, height: 1.2, rx: 0.2, fill: GOLD, stroke: ring, 'stroke-width': 0.3 }, group);
+      if (net !== null) {
+        el('line', {
+          x1: p.pin.pos[0], y1: p.pin.pos[1], x2: p.pad.pos[0], y2: p.pad.pos[1],
+          stroke: NET_COLOR[net], 'stroke-width': 0.2, 'stroke-dasharray': '0.8 0.8', 'stroke-opacity': 0.5,
+        }, g);
+      }
+    });
   }
 }
 
@@ -133,7 +152,7 @@ export function renderFlat(root: HTMLElement, r: RouteResult, layers: Layers): v
   if (layers.lanes) drawLanes(g, r);
   drawWires(g, r);
   drawHoles(g, r, layers);
-  drawPogo(g, r, layers);
+  drawConnectors(g, r, layers);
   drawParts(g, r);
   root.appendChild(svg);
 }

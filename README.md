@@ -62,6 +62,11 @@ Each face gets about 210 holes and all four faces integrate without the fallback
   - The angle is measured between the pin axis and the velocity of the pin tip at closure.
   - Pins on the earlier flap are 70.5° off and are always rejected.
   - Pins near the hinge end of a seam are rejected too: the tip offset makes the motion swing past 15° there.
+- **Pogo pins come as standard magnetic connectors**, not loose pins at pitch. Each seam uses one housing size (`pogoPins`, 2 to 5 pins per seam, set in the UI). The male housing sits on the later flap and the female on the earlier one, with a magnet at each end. Every pin is its own routing resource, so one connector can carry both nets.
+  - A housing is rigid, so it is kept only if every pin passes the 15° rule and lands on the other tile.
+  - Housings slide along the seam in 0.25 mm steps. They may not come within `pogoConnectorGap` of another housing on the same tile, and holes under any housing are removed.
+  - A pin stands normal to its flap, so its pad lands `pogoPinSetback / cos(70.5°)` (9 mm at default) in from the seam. On each flap that female housing shares the apex corner with the other seam's male housing. With the 5 mm placeholder width, some seams get no connector, and the UI says so. At 3.5 mm, every seam fits 2 to 5 pins.
+  - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`). No datasheet has been chosen yet.
 - **Lanes are contoured directly.** Lanes are integer level sets of the `integrate()` corner functions, contoured per triangle; `branched_isolines` is not used. Holes are the points where both functions are integers. The lattice fallback (aligned to the mean field direction) is implemented and tested, but it is not triggered at default params. `stats.fieldMethod` reports which one ran.
 - **Runs join any two holes on a face within 1.5 × wirePitch**, diagonals included, instead of only lane neighbours. The `sin²(2θ)` field term makes off-lane runs cost more, so the router follows lanes anyway.
 - **Only holes, hinge slots and pogo pairs are exclusive.** Insulated wires may cross on a tile surface. As a result, flips through a hole currently never pay off, and every route stays on the top side. Side labels are still modelled and exported.

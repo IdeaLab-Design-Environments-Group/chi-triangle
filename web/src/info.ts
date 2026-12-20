@@ -1,4 +1,4 @@
-import { COPPER, HINGE, MASK, NET_COLOR, SEAM } from './colors';
+import { COPPER, GOLD, HINGE, HOUSING, MAGNET, MASK, NET_COLOR, SEAM } from './colors';
 import type { Layers } from './flatView';
 import type { RouteResult, Verification } from './types';
 
@@ -29,7 +29,8 @@ export function renderSummary(root: HTMLElement, r: RouteResult): void {
     ['wire length', `${r.nets.reduce((n, net) => n + net.length, 0).toFixed(0)} mm`],
     ['holes used', `${used(r.holes)} / ${r.holes.length}`],
     ['hinge crossings', String(hinges)],
-    ['pogo pairs used', `${used(r.pogoPairs)} / ${r.pogoPairs.length}`],
+    ['connectors used', `${r.pogoConnectors.filter((c) => c.used).length} / ${r.pogoConnectors.length}`],
+    ['pogo pins used', `${used(r.pogoPairs)} / ${r.pogoPairs.length}`],
   ];
   root.innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
 }
@@ -40,7 +41,7 @@ const LEGEND: readonly { label: string; swatch: string }[] = [
   { label: 'hinge', swatch: `<i class="bar" style="background:${HINGE}"></i>` },
   { label: 'seam', swatch: `<i class="bar dashed" style="border-color:${SEAM}"></i>` },
   { label: 'LED / pad', swatch: `<i class="chip" style="background:${COPPER}"></i><i class="dot" style="background:${MASK}"></i>` },
-  { label: 'pogo pin → pad', swatch: `<i class="dot" style="background:${NET_COLOR.PWR}"></i><i class="dot" style="background:${MASK}"></i>` },
+  { label: 'pogo connector', swatch: `<i class="housing" style="background:${HOUSING}"><i class="dot" style="background:${MAGNET}"></i><i class="pin" style="background:${GOLD}"></i><i class="dot" style="background:${MAGNET}"></i></i>` },
 ];
 
 export function renderLegend(root: HTMLElement): void {
@@ -52,7 +53,7 @@ const LAYER_LABELS: Record<keyof Layers, string> = {
   lanes: 'lanes',
   freeHoles: 'free holes',
   slots: 'hinge slots',
-  pogoCandidates: 'pogo candidates',
+  pogoCandidates: 'unused connectors',
 };
 
 export function renderLayerToggles(root: HTMLElement, layers: Layers, onChange: (next: Layers) => void): void {

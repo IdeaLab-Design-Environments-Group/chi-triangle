@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { BACKGROUND, BATTERY, CLOTH, COPPER, HINGE, MASK, NET_COLOR, TILE } from './colors';
-import { facePose } from './fold';
-import { easeToward, insetTriangle, pinDepth, ribbon } from './geometry';
-import type { Face, RouteResult, Vec2 } from './types';
+import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
+import { facePose, foldPoint } from './fold';
+import { easeToward, heightAbove, insetTriangle, magnetOffset, pinDepth, ribbon, stadium } from './geometry';
+import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
 
 const TILE_THICK = 1.5;
 const TILE_GAP = 0.8;
@@ -14,6 +14,9 @@ const LED_SIZE: readonly [number, number, number] = [3.2, 1.8, 0.9];
 const BATTERY_RADIUS = 6;
 const BATTERY_HEIGHT = 2.2;
 const POGO_RADIUS = 0.35;
+const MALE_HEIGHT = 2.0;
+const FEMALE_HEIGHT = 1.2;
+const MAGNET_PROUD = 0.15;
 const FOLD_EASE = 0.05;
 
 function standard(color: string, roughness: number): THREE.MeshStandardMaterial {
@@ -40,6 +43,10 @@ function quad(pts: readonly Vec2[], z: number, material: THREE.Material): THREE.
   geo.setIndex([0, 1, 2, 0, 2, 3]);
   geo.computeVertexNormals();
   return new THREE.Mesh(geo, material);
+}
+
+function foldedPoint(face: Face, p: Vec2): readonly [number, number, number] {
+  return foldPoint(face, p, 1);
 }
 
 function poseMatrix(face: Face, t: number): THREE.Matrix4 {
@@ -77,7 +84,11 @@ export class FoldedView {
     gnd: new THREE.MeshBasicMaterial({ color: NET_COLOR.GND, side: THREE.DoubleSide }),
     hole: new THREE.MeshBasicMaterial({ color: '#30343a', side: THREE.DoubleSide }),
     copper: standard(COPPER, 0.5),
-    mask: new THREE.MeshBasicMaterial({ color: MASK, side: THREE.DoubleSide }),
+    mask: new THREE.MeshBasicMaterial({ color: '#ffa50a', side: THREE.DoubleSide }),
+    housing: standard(HOUSING, 0.7),
+    housingFemale: standard(HOUSING_FEMALE, 0.7),
+    gold: new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.3, metalness: 0.8 }),
+    magnet: new THREE.MeshStandardMaterial({ color: MAGNET, roughness: 0.25, metalness: 0.9 }),
     battery: standard(BATTERY, 0.35),
   };
 
@@ -247,22 +258,51 @@ export class FoldedView {
     }
   }
 
+  // Housing on the given side of its tile: +1 on top of the tile, -1 under the tulle.
+  private addHousing(c: PogoConnector, h: Housing, side: number, height: number, mat: THREE.Material, pitch: number): number {
+    const shape = new THREE.Shape(stadium(h.pos, h.dir, c.length, c.width).map((p) => new THREE.Vector2(p[0], p[1])));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+    const base = side > 0 ? TILE_THICK : -height;
+    geo.translate(0, 0, base);
+    const g = this.faceGroups[h.face]!;
+    g.add(new THREE.Mesh(geo, mat));
+    const face = side > 0 ? TILE_THICK + height : -height;
+    const m = magnetOffset(c.length, c.pins, pitch);
+    for (const end of [-1, 1]) {
+      const disc = new THREE.CylinderGeometry(c.magnetDiameter / 2, c.magnetDiameter / 2, MAGNET_PROUD, 24);
+      disc.rotateX(Math.PI / 2);
+      const mesh = new THREE.Mesh(disc, this.materials.magnet);
+      mesh.position.set(h.pos[0] + h.dir[0] * m * end, h.pos[1] + h.dir[1] * m * end, face + (side * MAGNET_PROUD) / 2);
+      g.add(mesh);
+    }
+    return face;
+  }
+
+  // Only populated connectors are built; each housing faces the tile it mates with.
   private addPogos(r: RouteResult): void {
-    for (const p of r.pogoPairs) {
-      if (p.net === null) continue;
-      const mat = p.net === 'PWR' ? this.materials.pwr : this.materials.gnd;
-      const pinFace = r.faces[p.pin.face]!;
-      const depth = pinDepth(pinFace, p);
-      // the pin is rigid with its tile, so it rides in that tile's group; it runs from the tile top to its tip
-      const top = depth < 0 ? TILE_THICK : 0;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(POGO_RADIUS, POGO_RADIUS, Math.abs(top - depth), 12), mat);
-      post.rotation.x = Math.PI / 2;
-      post.position.set(p.pin.pos[0], p.pin.pos[1], (top + depth) / 2);
-      this.faceGroups[p.pin.face]!.add(post);
-      // an inward pin meets the other tile from below, on the tulle side
-      const pad = new THREE.Mesh(new THREE.CircleGeometry(POGO_RADIUS * 2.2, 16), this.materials.mask);
-      pad.position.set(p.pad.pos[0], p.pad.pos[1], depth < 0 ? -LIFT : TILE_THICK + LIFT);
-      this.faceGroups[p.pad.face]!.add(pad);
+    const pitch = typeof r.params.pogoPitch === 'number' ? r.params.pogoPitch : 2.54;
+    for (const c of r.pogoConnectors) {
+      if (!c.used) continue;
+      const pinFace = r.faces[c.male.face]!;
+      const padFace = r.faces[c.female.face]!;
+      const first = r.pogoPairs[c.pairs[0]!]!;
+      const maleSide = Math.sign(pinDepth(pinFace, first));
+      const femaleSide = Math.sign(heightAbove(padFace, foldedPoint(pinFace, first.pin.pos)));
+      const maleFace = this.addHousing(c, c.male, maleSide, MALE_HEIGHT, this.materials.housing, pitch);
+      const femaleFace = this.addHousing(c, c.female, femaleSide, FEMALE_HEIGHT, this.materials.housingFemale, pitch);
+      c.pairs.forEach((id, k) => {
+        const p = r.pogoPairs[id]!;
+        const tip = pinDepth(pinFace, p);
+        // spring pin from the housing face to where it meets its pad when folded
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(POGO_RADIUS, POGO_RADIUS, Math.abs(tip - maleFace), 12), this.materials.gold);
+        pin.rotation.x = Math.PI / 2;
+        pin.position.set(p.pin.pos[0], p.pin.pos[1], (tip + maleFace) / 2);
+        this.faceGroups[c.male.face]!.add(pin);
+        const net = c.pinNets[k] ?? null;
+        const pad = new THREE.Mesh(new THREE.CircleGeometry(POGO_RADIUS * 2, 16), net === null ? this.materials.gold : net === 'PWR' ? this.materials.pwr : this.materials.gnd);
+        pad.position.set(p.pad.pos[0], p.pad.pos[1], femaleFace + femaleSide * LIFT);
+        this.faceGroups[c.female.face]!.add(pad);
+      });
     }
   }
 }

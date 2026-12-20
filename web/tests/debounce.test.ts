@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { debounce, paramsFromResult } from '../src/paramsPanel';
+import { debounce, emptySeams, paramsFromResult } from '../src/paramsPanel';
 
 describe('debounce', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -21,5 +21,20 @@ describe('debounce', () => {
 describe('paramsFromResult', () => {
   it('picks the six tunable keys and fills defaults', () => {
     expect(paramsFromResult({ L: 80, wirePitch: 3 })).toMatchObject({ L: 80, wirePitch: 3, wHinge: 5 });
+  });
+});
+
+describe('paramsFromResult pin counts', () => {
+  it('keeps per-seam pin counts and defaults to 2', () => {
+    expect(paramsFromResult({ pogoPins: [2, 4, 5] }).pogoPins).toEqual([2, 4, 5]);
+    expect(paramsFromResult({}).pogoPins).toEqual([2, 2, 2]);
+  });
+});
+
+describe('emptySeams', () => {
+  it('lists seams with no connector, 0-based', () => {
+    const c = (seam: number) => ({ seam }) as never;
+    expect(emptySeams([c(0), c(2), c(0)], 3)).toEqual([1]);
+    expect(emptySeams([], 3)).toEqual([0, 1, 2]);
   });
 });

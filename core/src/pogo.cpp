@@ -1,8 +1,11 @@
 #include "chitri/pogo.hpp"
 
 #include <algorithm>
+#include <array>
+#include <utility>
 #include <cmath>
 #include <optional>
+#include <tuple>
 
 #include <Eigen/Geometry>
 
@@ -11,6 +14,7 @@ namespace chitri {
 namespace {
 
 constexpr double parallel_tol = 1e-9;
+constexpr double placement_step = 0.25;  // mm between tried housing centres
 
 vec3 lift(const vec2& p) { return {p.x(), p.y(), 0}; }
 
@@ -39,13 +43,12 @@ vec3 hinge_velocity(const face& f, const vec3& x)
     return axis.cross(x - h0);
 }
 
-std::optional<pogo_pair> make_pair(const tet_net& net, int seam_id, int pin_face, int pin_side,
-                                   int pad_face, double t, const params& p)
+std::optional<pogo_pair> make_pair(const tet_net& net, int pin_face, int pin_side, int pad_face, double t,
+                                   const params& p)
 {
     const face& pf = net.faces[pin_face];
     const face& qf = net.faces[pad_face];
     pogo_pair q;
-    q.seam = seam_id;
     q.pin_face = pin_face;
     q.pad_face = pad_face;
     q.pin = pf.side_point(pin_side, t) + p.pogoPinSetback * inward_normal(pf, pin_side);
@@ -67,28 +70,181 @@ std::optional<pogo_pair> make_pair(const tet_net& net, int seam_id, int pin_face
     return q;
 }
 
+// Pins of a housing centred at distance `along` from the start of the pin face's seam side, if all pass.
+std::optional<std::vector<pogo_pair>> make_row(const tet_net& net, int pins, int pin_face, int pin_side,
+                                               int pad_face, double along, const params& p)
+{
+    std::vector<pogo_pair> row;
+    for (int k = 0; k < pins; ++k) {
+        const double t = (along + (k - (pins - 1) / 2.0) * p.pogoPitch) / net.edge_length;
+        auto q = make_pair(net, pin_face, pin_side, pad_face, t, p);
+        if (!q) return std::nullopt;
+        row.push_back(*q);
+    }
+    return row;
+}
+
+pogo_connector shape_of(int seam_id, const std::vector<pogo_pair>& row, const params& p)
+{
+    const int pins = static_cast<int>(row.size());
+    pogo_connector c;
+    c.seam = seam_id;
+    c.pins = pins;
+    c.pin_face = row.front().pin_face;
+    c.pad_face = row.front().pad_face;
+    c.length = pogo_housing_length(pins, p);
+    c.male_dir = (row.back().pin - row.front().pin).normalized();
+    c.female_dir = (row.back().pad - row.front().pad).normalized();
+    for (const pogo_pair& q : row) {
+        c.male_centre += q.pin / pins;
+        c.female_centre += q.pad / pins;
+    }
+    return c;
+}
+
+void commit(pogo_connector c, std::vector<pogo_pair> row, pogo_set& out)
+{
+    const int id = static_cast<int>(out.connectors.size());
+    for (int k = 0; k < static_cast<int>(row.size()); ++k) {
+        row[k].seam = c.seam;
+        row[k].connector = id;
+        row[k].index = k;
+        c.pairs.push_back(static_cast<int>(out.pairs.size()));
+        out.pairs.push_back(row[k]);
+    }
+    out.connectors.push_back(std::move(c));
+}
+
+struct box {
+    vec2 centre;
+    vec2 dir;
+    double half_length;
+    double half_width;
+};
+
+// Separating axis test; boxes that touch count as overlapping.
+bool boxes_overlap(const box& a, const box& b)
+{
+    const vec2 d = b.centre - a.centre;
+    const auto reach = [](const box& x, const vec2& n) {
+        const vec2 side{-x.dir.y(), x.dir.x()};
+        return x.half_length * std::abs(x.dir.dot(n)) + x.half_width * std::abs(side.dot(n));
+    };
+    for (const vec2& n : {a.dir, vec2{-a.dir.y(), a.dir.x()}, b.dir, vec2{-b.dir.y(), b.dir.x()}})
+        if (std::abs(d.dot(n)) > reach(a, n) + reach(b, n)) return false;
+    return true;
+}
+
+bool housings_overlap(const pogo_connector& a, const pogo_connector& b, double width, double margin)
+{
+    const auto housings = [&](const pogo_connector& c) {
+        const double hl = c.length / 2 + margin;
+        const double hw = width / 2 + margin;
+        return std::array<std::pair<int, box>, 2>{std::pair{c.pin_face, box{c.male_centre, c.male_dir, hl, hw}},
+                                                  std::pair{c.pad_face, box{c.female_centre, c.female_dir, hl, hw}}};
+    };
+    for (const auto& [fa, ba] : housings(a))
+        for (const auto& [fb, bb] : housings(b))
+            if (fa == fb && boxes_overlap(ba, bb)) return true;
+    return false;
+}
+
+// Picks from feasible shapes in the given order, skipping any that crowd a placed housing.
+std::vector<std::size_t> pack(const std::vector<pogo_connector>& shapes, const std::vector<pogo_connector>& placed,
+                              bool from_start, const params& p)
+{
+    std::vector<std::size_t> picked;
+    const std::size_t n = shapes.size();
+    const double margin = p.pogoConnectorGap / 2;
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::size_t k = from_start ? i : n - 1 - i;
+        const auto clash = [&](const pogo_connector& other) {
+            return housings_overlap(shapes[k], other, p.pogoHousingWidth, margin);
+        };
+        if (std::any_of(placed.begin(), placed.end(), clash)) continue;
+        if (std::any_of(picked.begin(), picked.end(), [&](std::size_t j) { return clash(shapes[j]); })) continue;
+        picked.push_back(k);
+    }
+    return picked;
+}
+
+bool in_box(const vec2& centre, const vec2& dir, double length, double width, const vec2& q, double margin)
+{
+    const vec2 r = q - centre;
+    const double u = r.dot(dir);
+    const double v = r.x() * dir.y() - r.y() * dir.x();
+    return std::abs(u) <= length / 2 + margin && std::abs(v) <= width / 2 + margin;
+}
+
 }  // namespace
 
 vec3 folded_normal(const face& f) { return f.rotation * vec3::UnitZ(); }
 
-std::vector<pogo_pair> pogo_candidates(const tet_net& net, const params& p)
-{
-    std::vector<pogo_pair> out;
-    const double L = net.edge_length;
-    const double span = L - 2 * p.pogoCornerInset;
-    if (span < 0 || p.pogoPitch <= 0) return out;
-    const int count = static_cast<int>(std::floor(span / p.pogoPitch)) + 1;
-    const double start = (L - (count - 1) * p.pogoPitch) / 2;
+double pogo_housing_length(int pins, const params& p) { return (pins - 1) * p.pogoPitch + 2 * p.pogoHousingEnd; }
 
+pogo_set pogo_candidates(const tet_net& net, const params& p)
+{
+    struct option {
+        std::vector<pogo_connector> shapes;
+        std::vector<std::vector<pogo_pair>> rows;
+    };
+    std::vector<option> options;  // per seam and orientation, feasible housings along the seam
+    const double L = net.edge_length;
     for (int s = 0; s < static_cast<int>(net.seams.size()); ++s) {
         const seam& sm = net.seams[s];
-        for (int k = 0; k < count; ++k) {
-            const double t = (start + k * p.pogoPitch) / L;
-            if (auto q = make_pair(net, s, sm.face_a, sm.side_a, sm.face_b, t, p)) out.push_back(*q);
-            if (auto q = make_pair(net, s, sm.face_b, sm.side_b, sm.face_a, t, p)) out.push_back(*q);
+        const int pins = p.pogoPins[s];
+        const double housing = pogo_housing_length(pins, p);
+        const double lo = p.pogoCornerInset + housing / 2;
+        const double hi = L - p.pogoCornerInset - housing / 2;
+        for (const auto& [pin_face, pin_side, pad_face] :
+             {std::tuple{sm.face_a, sm.side_a, sm.face_b}, std::tuple{sm.face_b, sm.side_b, sm.face_a}}) {
+            option o;
+            for (double along = lo; along <= hi + 1e-9; along += placement_step)
+                if (auto row = make_row(net, pins, pin_face, pin_side, pad_face, along, p)) {
+                    o.shapes.push_back(shape_of(s, *row, p));
+                    o.rows.push_back(std::move(*row));
+                }
+            if (!o.shapes.empty()) options.push_back(std::move(o));
         }
     }
+
+    // Housings from neighbouring seams crowd the shared flap corners, so try every packing
+    // direction per option and keep the one covering most seams, then most connectors.
+    const int n = static_cast<int>(options.size());
+    std::vector<std::vector<std::size_t>> best;
+    std::pair<int, int> best_score{-1, -1};
+    for (unsigned mask = 0; mask < (1u << n); ++mask) {
+        std::vector<pogo_connector> placed;
+        std::vector<std::vector<std::size_t>> picks;
+        for (int i = 0; i < n; ++i) {
+            picks.push_back(pack(options[i].shapes, placed, ((mask >> i) & 1u) == 0, p));
+            for (const std::size_t k : picks.back()) placed.push_back(options[i].shapes[k]);
+        }
+        std::vector<bool> covered(net.seams.size(), false);
+        for (const pogo_connector& c : placed) covered[c.seam] = true;
+        const std::pair<int, int> score{static_cast<int>(std::count(covered.begin(), covered.end(), true)),
+                                        static_cast<int>(placed.size())};
+        if (score > best_score) {
+            best_score = score;
+            best = std::move(picks);
+        }
+    }
+
+    pogo_set out;
+    for (int i = 0; i < n; ++i)
+        for (const std::size_t k : best[i]) commit(options[i].shapes[k], options[i].rows[k], out);
     return out;
+}
+
+bool pogo_overlap(const pogo_connector& a, const pogo_connector& b, const params& p)
+{
+    return housings_overlap(a, b, p.pogoHousingWidth, 0);
+}
+
+bool pogo_covers(const pogo_connector& c, int face, const vec2& q, double margin, const params& p)
+{
+    if (face == c.pin_face && in_box(c.male_centre, c.male_dir, c.length, p.pogoHousingWidth, q, margin)) return true;
+    return face == c.pad_face && in_box(c.female_centre, c.female_dir, c.length, p.pogoHousingWidth, q, margin);
 }
 
 }  // namespace chitri

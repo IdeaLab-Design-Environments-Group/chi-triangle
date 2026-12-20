@@ -32,7 +32,7 @@ nlohmann::json* ExportTest::j_ = nullptr;
 
 TEST_F(ExportTest, HasEveryTopLevelKey)
 {
-    for (const char* key : {"version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs",
+    for (const char* key : {"version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs", "pogoConnectors",
                             "components", "nets", "verification", "stats"})
         EXPECT_TRUE(j().contains(key)) << key;
     EXPECT_EQ(j()["version"], 1);
@@ -57,6 +57,12 @@ TEST_F(ExportTest, CountsMatchTheSolution)
     EXPECT_EQ(j()["holes"].size(), s().b.holes.size());
     EXPECT_EQ(j()["hingeSlots"].size(), s().b.slots.size());
     EXPECT_EQ(j()["pogoPairs"].size(), s().b.pogos.size());
+    EXPECT_EQ(j()["pogoConnectors"].size(), s().b.connectors.size());
+    for (const auto& c : j()["pogoConnectors"]) {
+        EXPECT_EQ(c["pairs"].size(), c["pins"].get<std::size_t>());
+        EXPECT_EQ(c["pinNets"].size(), c["pins"].get<std::size_t>());
+        for (const auto& id : c["pairs"]) EXPECT_EQ(j()["pogoPairs"][id.get<std::size_t>()]["connector"], c["id"]);
+    }
     EXPECT_EQ(j()["components"].size(), 13u);
     ASSERT_EQ(j()["nets"].size(), 2u);
     for (int n = 0; n < 2; ++n) EXPECT_EQ(j()["nets"][n]["segments"].size(), s().routes.nets[n].edges.size());

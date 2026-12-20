@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, insetTriangle, pinDepth, ribbon } from '../src/geometry';
+import { easeToward, heightAbove, insetTriangle, magnetOffset, pinDepth, ribbon, stadium } from '../src/geometry';
 import { foldPoint } from '../src/fold';
 import type { Vec2 } from '../src/types';
 import { sample } from './helpers';
@@ -77,6 +77,47 @@ describe('pinDepth', () => {
       const face = sample.faces[p.pin.face]!;
       const tip = foldPoint(face, p.pin.pos, 1, pinDepth(face, p));
       p.pos3d.forEach((v, i) => expect(Math.abs(v - tip[i]!)).toBeLessThan(1e-9));
+    }
+  });
+});
+
+describe('stadium', () => {
+  it('spans the housing length along dir and its width across', () => {
+    const pts = stadium([10, 5], [0, 1], 12, 4, 8);
+    const along = pts.map((p) => p[1] - 5);
+    const across = pts.map((p) => p[0] - 10);
+    expect(Math.max(...along)).toBeCloseTo(6, 9);
+    expect(Math.min(...along)).toBeCloseTo(-6, 9);
+    expect(Math.max(...across)).toBeCloseTo(2, 9);
+    expect(Math.min(...across)).toBeCloseTo(-2, 9);
+  });
+
+  it('is a closed outline without repeated points', () => {
+    const pts = stadium([0, 0], [1, 0], 10, 4, 6);
+    expect(pts).toHaveLength(2 * 7);
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]!;
+      const b = pts[(i + 1) % pts.length]!;
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(1e-6);
+    }
+  });
+});
+
+describe('magnetOffset', () => {
+  it('centres each magnet in the housing end beyond the pin row', () => {
+    // 2 pins at 2.54, housing ends 4 mm long
+    expect(magnetOffset(2.54 + 8, 2, 2.54)).toBeCloseTo(1.27 + 2, 12);
+    expect(magnetOffset(4 * 2.5 + 6, 5, 2.5)).toBeCloseTo(5 + 1.5, 12);
+  });
+});
+
+describe('heightAbove', () => {
+  it('recovers the lift of a folded point off its face', () => {
+    for (const f of sample.faces) {
+      for (const z of [-2, 0, 1.5]) {
+        expect(heightAbove(f, foldPoint(f, f.flat[0], 1, z))).toBeCloseTo(z, 9);
+        expect(heightAbove(f, foldPoint(f, [f.flat[1][0] * 0.5 + f.flat[2][0] * 0.5, f.flat[1][1] * 0.5 + f.flat[2][1] * 0.5], 1, z))).toBeCloseTo(z, 9);
+      }
     }
   });
 });

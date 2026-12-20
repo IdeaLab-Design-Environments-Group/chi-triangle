@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "chitri/export.hpp"
 
 #include <string>
@@ -22,7 +23,7 @@ const char* kind_name(edge_kind k)
 {
     switch (k) {
     case edge_kind::run: return "run";
-    case edge_kind::flip: return "flip";
+    case edge_kind::through: return "through";
     case edge_kind::hinge: return "hinge";
     case edge_kind::pogo: return "pogo";
     case edge_kind::pad: return "pad";
@@ -168,11 +169,33 @@ nlohmann::json result_json(const solution& s, const params& p)
         const int net = std::max(used[b.pogo_pin_nodes[i]], used[b.pogo_pad_nodes[i]]);
         pogos.push_back({{"id", i},
                          {"seam", q.seam},
+                         {"connector", q.connector},
+                         {"index", q.index},
                          {"pin", anchor(q.pin_face, q.pin)},
                          {"pad", anchor(q.pad_face, q.pad)},
                          {"pos3d", pt(q.meet)},
                          {"axisAngle", q.axis_angle},
                          {"net", net_or_null(net, b.terminals)}});
+    }
+
+    json connectors = json::array();
+    for (std::size_t i = 0; i < b.connectors.size(); ++i) {
+        const pogo_connector& c = b.connectors[i];
+        json net_per_pin = json::array();
+        for (const int k : c.pairs)
+            net_per_pin.push_back(net_or_null(std::max(used[b.pogo_pin_nodes[k]], used[b.pogo_pad_nodes[k]]), b.terminals));
+        const bool populated = std::any_of(net_per_pin.begin(), net_per_pin.end(), [](const json& n) { return !n.is_null(); });
+        connectors.push_back({{"id", i},
+                              {"seam", c.seam},
+                              {"pins", c.pins},
+                              {"male", {{"face", c.pin_face}, {"pos", pt(c.male_centre)}, {"dir", pt(c.male_dir)}}},
+                              {"female", {{"face", c.pad_face}, {"pos", pt(c.female_centre)}, {"dir", pt(c.female_dir)}}},
+                              {"length", c.length},
+                              {"width", p.pogoHousingWidth},
+                              {"magnetDiameter", p.pogoMagnetDiameter},
+                              {"pairs", c.pairs},
+                              {"pinNets", net_per_pin},
+                              {"used", populated}});
     }
 
     json parts = json::array();
@@ -194,6 +217,7 @@ nlohmann::json result_json(const solution& s, const params& p)
             {"holes", holes},
             {"hingeSlots", slots},
             {"pogoPairs", pogos},
+            {"pogoConnectors", connectors},
             {"components", parts},
             {"nets", nets_json(s)},
             {"verification", verification_json(s.check)},

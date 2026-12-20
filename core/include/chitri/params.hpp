@@ -1,6 +1,8 @@
 #ifndef CHITRI_PARAMS_HPP
 #define CHITRI_PARAMS_HPP
 
+#include <array>
+
 #include <nlohmann/json_fwd.hpp>
 
 // Every tunable constant. Lengths in mm, angles in rad.
@@ -15,12 +17,17 @@ struct params {
     double wHinge{5.0};   // mm-equivalent cost per hinge crossing
     double wPogo{20.0};   // mm-equivalent cost per pogo edge
 
-    // pogo pins
+    // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
+    std::array<int, 3> pogoPins{2, 2, 2};  // pins per connector on each seam, 2 to 5
     double pogoPitch{2.54};
-    double pogoCornerInset{6.0};       // keep candidates this far from seam ends
-    double pogoMaxAxisAngle{0.261799};  // 15 deg: max closing-motion angle off the pin axis
-    double pogoPinSetback{1.5};         // pin distance from its seam, on the pin tile
-    double pogoReach{4.0};              // max distance from a pogo end to a hole it links to
+    double pogoHousingEnd{4.0};            // pin row end to housing end, holds the magnet
+    double pogoHousingWidth{5.0};
+    double pogoMagnetDiameter{3.0};
+    double pogoConnectorGap{1.0};          // min space between housings on one seam
+    double pogoCornerInset{6.0};           // keep housings this far from seam ends
+    double pogoMaxAxisAngle{0.261799};     // 15 deg: max closing-motion angle off the pin axis
+    double pogoPinSetback{3.0};            // pin row distance from its seam, on the pin tile
+    double pogoReach{5.0};                 // max distance from a pogo end to a hole it links to
 
     // field and lanes
     int subdivisions{4};            // midpoint subdivision rounds per face for the field mesh

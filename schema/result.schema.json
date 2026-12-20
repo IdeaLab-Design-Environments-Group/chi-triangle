@@ -4,7 +4,7 @@
   "title": "chitriangle route result",
   "description": "Output of `route`. Lengths in mm, angles in rad. 2D points are flat-net coordinates; map a face's point to the folded pose with faces[f].rotation * [x, y, 0] + faces[f].offset.",
   "type": "object",
-  "required": ["version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs", "components", "nets", "verification", "stats"],
+  "required": ["version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs", "pogoConnectors", "components", "nets", "verification", "stats"],
   "additionalProperties": false,
   "definitions": {
     "vec2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
@@ -25,6 +25,17 @@
         "face": { "type": "integer", "minimum": 0 },
         "pos": { "$ref": "#/definitions/vec2" }
       }
+    },
+    "housing": {
+      "description": "One side of a connector, centred on its pin row",
+      "type": "object",
+      "required": ["face", "pos", "dir"],
+      "additionalProperties": false,
+      "properties": {
+        "face": { "type": "integer", "minimum": 0 },
+        "pos": { "$ref": "#/definitions/vec2" },
+        "dir": { "description": "Unit, along the pin row", "$ref": "#/definitions/vec2" }
+      }
     }
   },
   "properties": {
@@ -32,8 +43,8 @@
     "params": {
       "description": "The chitri::params used, every key",
       "type": "object",
-      "required": ["L", "wField", "wHinge", "wPogo", "wirePitch", "pogoPitch"],
-      "additionalProperties": { "type": "number" }
+      "required": ["L", "wField", "wHinge", "wPogo", "wirePitch", "pogoPitch", "pogoPins"],
+      "additionalProperties": { "oneOf": [{ "type": "number" }, { "type": "array", "items": { "type": "integer" } }] }
     },
     "faces": {
       "type": "array",
@@ -147,16 +158,40 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "seam", "pin", "pad", "pos3d", "axisAngle", "net"],
+        "required": ["id", "seam", "connector", "index", "pin", "pad", "pos3d", "axisAngle", "net"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "integer", "minimum": 0 },
           "seam": { "type": "integer", "minimum": 0 },
+          "connector": { "type": "integer", "minimum": 0 },
+          "index": { "description": "Pin position in its connector", "type": "integer", "minimum": 0 },
           "pin": { "$ref": "#/definitions/anchor" },
           "pad": { "$ref": "#/definitions/anchor" },
           "pos3d": { "$ref": "#/definitions/vec3" },
           "axisAngle": { "description": "Closing motion angle off the pin axis", "type": "number" },
           "net": { "$ref": "#/definitions/netOrNull" }
+        }
+      }
+    },
+    "pogoConnectors": {
+      "description": "Magnetic pogo connectors: male housing with pins, female housing with pads",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "seam", "pins", "male", "female", "length", "width", "magnetDiameter", "pairs", "pinNets", "used"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "seam": { "type": "integer", "minimum": 0 },
+          "pins": { "type": "integer", "minimum": 2, "maximum": 5 },
+          "male": { "$ref": "#/definitions/housing" },
+          "female": { "$ref": "#/definitions/housing" },
+          "length": { "type": "number" },
+          "width": { "type": "number" },
+          "magnetDiameter": { "type": "number" },
+          "pairs": { "description": "pogoPairs ids in pin order", "type": "array", "items": { "type": "integer", "minimum": 0 } },
+          "pinNets": { "type": "array", "items": { "$ref": "#/definitions/netOrNull" } },
+          "used": { "type": "boolean" }
         }
       }
     },
@@ -202,7 +237,7 @@
               "required": ["kind", "side", "a", "b"],
               "additionalProperties": false,
               "properties": {
-                "kind": { "type": "string", "enum": ["run", "flip", "hinge", "pogo", "pad"] },
+                "kind": { "type": "string", "enum": ["run", "through", "hinge", "pogo", "pad"] },
                 "side": { "oneOf": [{ "$ref": "#/definitions/side" }, { "type": "null" }] },
                 "a": { "$ref": "#/definitions/anchor" },
                 "b": { "$ref": "#/definitions/anchor" }

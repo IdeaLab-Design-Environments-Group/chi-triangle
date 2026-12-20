@@ -1,7 +1,9 @@
-import type { RouteParams } from './types';
+import type { PogoConnector, RouteParams, SeamPins } from './types';
+
+type NumberKey = Exclude<keyof RouteParams, 'pogoPins'>;
 
 interface Spec {
-  key: keyof RouteParams;
+  key: NumberKey;
   min: number;
   max: number;
   step: number;
@@ -16,6 +18,7 @@ const SPECS: readonly Spec[] = [
   { key: 'pogoPitch', min: 1, max: 6, step: 0.01 },
 ];
 
+const PIN_CHOICES = [2, 3, 4, 5] as const;
 const DEBOUNCE_MS = 300;
 
 export function debounce<A extends unknown[]>(fn: (...a: A) => void, ms: number): (...a: A) => void {
@@ -26,23 +29,37 @@ export function debounce<A extends unknown[]>(fn: (...a: A) => void, ms: number)
   };
 }
 
-export function paramsFromResult(p: Record<string, number>): RouteParams {
+function num(v: number | readonly number[] | undefined, fallback: number): number {
+  return typeof v === 'number' ? v : fallback;
+}
+
+function seamPins(v: number | readonly number[] | undefined): SeamPins {
+  return Array.isArray(v) && v.length === 3 ? [v[0]!, v[1]!, v[2]!] : [2, 2, 2];
+}
+
+export function paramsFromResult(p: Record<string, number | readonly number[]>): RouteParams {
   return {
-    L: p.L ?? 60,
-    wField: p.wField ?? 2,
-    wHinge: p.wHinge ?? 5,
-    wPogo: p.wPogo ?? 20,
-    wirePitch: p.wirePitch ?? 2.5,
-    pogoPitch: p.pogoPitch ?? 2.54,
+    L: num(p.L, 60),
+    wField: num(p.wField, 2),
+    wHinge: num(p.wHinge, 5),
+    wPogo: num(p.wPogo, 20),
+    wirePitch: num(p.wirePitch, 2.5),
+    pogoPitch: num(p.pogoPitch, 2.54),
+    pogoPins: seamPins(p.pogoPins),
   };
 }
 
+export function emptySeams(connectors: readonly Pick<PogoConnector, 'seam'>[], seams: number): number[] {
+  const used = new Set(connectors.map((c) => c.seam));
+  return Array.from({ length: seams }, (_, s) => s).filter((s) => !used.has(s));
+}
+
 export class ParamsPanel {
-  private readonly inputs = new Map<keyof RouteParams, HTMLInputElement>();
-  private readonly outputs = new Map<keyof RouteParams, HTMLElement>();
+  private readonly inputs = new Map<NumberKey, HTMLInputElement>();
+  private readonly pinSelects: HTMLSelectElement[] = [];
   private readonly notify: () => void;
 
-  constructor(root: HTMLElement, initial: RouteParams, onChange: (p: RouteParams) => void) {
+  constructor(root: HTMLElement, pinsRoot: HTMLElement, initial: RouteParams, onChange: (p: RouteParams) => void) {
     this.notify = debounce(() => onChange(this.values()), DEBOUNCE_MS);
     for (const spec of SPECS) {
       const label = document.createElement('label');
@@ -63,12 +80,23 @@ export class ParamsPanel {
       label.append(name, input, out);
       root.appendChild(label);
       this.inputs.set(spec.key, input);
-      this.outputs.set(spec.key, out);
     }
+    initial.pogoPins.forEach((pins, seam) => {
+      const label = document.createElement('label');
+      const name = document.createElement('span');
+      name.textContent = `seam ${seam + 1}`;
+      const select = document.createElement('select');
+      for (const n of PIN_CHOICES) select.add(new Option(`${n}-pin`, String(n), false, n === pins));
+      select.addEventListener('change', () => onChange(this.values()));
+      label.append(name, select);
+      pinsRoot.appendChild(label);
+      this.pinSelects.push(select);
+    });
   }
 
   values(): RouteParams {
-    const get = (k: keyof RouteParams): number => Number(this.inputs.get(k)?.value);
+    const get = (k: NumberKey): number => Number(this.inputs.get(k)?.value);
+    const pins = this.pinSelects.map((s) => Number(s.value));
     return {
       L: get('L'),
       wField: get('wField'),
@@ -76,6 +104,7 @@ export class ParamsPanel {
       wPogo: get('wPogo'),
       wirePitch: get('wirePitch'),
       pogoPitch: get('pogoPitch'),
+      pogoPins: [pins[0] ?? 2, pins[1] ?? 2, pins[2] ?? 2],
     };
   }
 }
