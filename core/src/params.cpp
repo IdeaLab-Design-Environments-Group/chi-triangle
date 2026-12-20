@@ -14,12 +14,8 @@ template <typename Json, typename Params, typename Visit>
 void each_field(Json& j, Params& p, Visit visit)
 {
     visit(j, "L", p.L);
-    visit(j, "wField", p.wField);
-    visit(j, "wHinge", p.wHinge);
     visit(j, "wPogo", p.wPogo);
-    visit(j, "wThrough", p.wThrough);
     visit(j, "wConnector", p.wConnector);
-    visit(j, "wInside", p.wInside);
     visit(j, "wHole", p.wHole);
     visit(j, "wLen", p.wLen);
     visit(j, "wCross", p.wCross);
@@ -41,8 +37,6 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "pogoMaxAxisAngle", p.pogoMaxAxisAngle);
     visit(j, "pogoPadSetback", p.pogoPadSetback);
     visit(j, "pogoStandoff", p.pogoStandoff);
-    visit(j, "subdivisions", p.subdivisions);
-    visit(j, "hingeAlignWeight", p.hingeAlignWeight);
     visit(j, "maxRun", p.maxRun);
     visit(j, "cableAwg", p.cableAwg);
     visit(j, "cableDiameter", p.cableDiameter);
@@ -52,10 +46,6 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "ledInset", p.ledInset);
     visit(j, "ledPadCables", p.ledPadCables);
     visit(j, "batteryPadCables", p.batteryPadCables);
-    visit(j, "maxIterations", p.maxIterations);
-    visit(j, "presentFactorStart", p.presentFactorStart);
-    visit(j, "presentFactorGrowth", p.presentFactorGrowth);
-    visit(j, "historyIncrement", p.historyIncrement);
 }
 
 }  // namespace

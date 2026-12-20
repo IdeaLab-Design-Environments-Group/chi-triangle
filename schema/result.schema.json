@@ -43,7 +43,7 @@
     "params": {
       "description": "The chitri::params used, every key",
       "type": "object",
-      "required": ["L", "wField", "wHinge", "wPogo", "wirePitch", "pogoPitch", "pogoPins", "cableAwg", "cableDiameter", "holeDiameter"],
+      "required": ["L", "wPogo", "wirePitch", "pogoPitch", "pogoPins", "cableAwg", "cableDiameter", "holeDiameter"],
       "additionalProperties": { "oneOf": [{ "type": "number" }, { "type": "array", "items": { "type": "integer" } }] }
     },
     "faces": {
@@ -95,7 +95,7 @@
       }
     },
     "field": {
-      "description": "Cross field samples, one per subdivided triangle. dirs are the two unit directions; the other two are their negatives",
+      "description": "Cross field samples from older results; now always empty. dirs are the two unit directions; the other two are their negatives",
       "type": "array",
       "items": {
         "type": "object",
@@ -109,7 +109,7 @@
       }
     },
     "lanes": {
-      "description": "Integer isolines of the integrated field. family 0 or 1 is the field direction the lane follows",
+      "description": "Field isolines from older results; now always empty. family 0 or 1 is the field direction the lane follows",
       "type": "array",
       "items": {
         "type": "object",
@@ -140,7 +140,7 @@
       }
     },
     "hingeSlots": {
-      "description": "Where a lane meets a hinge; a wire crosses the hinge here",
+      "description": "Hinge crossings from older results; now always empty",
       "type": "array",
       "items": {
         "type": "object",
@@ -325,7 +325,7 @@
     },
     "stats": {
       "type": "object",
-      "required": ["iterations", "fieldMethod", "notes"],
+      "required": ["iterations", "notes"],
       "additionalProperties": false,
       "properties": {
         "iterations": { "type": "integer" },

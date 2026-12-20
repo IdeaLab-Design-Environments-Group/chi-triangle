@@ -13,12 +13,8 @@ struct params {
     double L{60.0};  // tetrahedron edge length
 
     // routing weights
-    double wField{0.5};   // misalignment penalty factor on run length
-    double wHinge{30.0};  // mm-equivalent cost per hinge crossing
-    double wPogo{20.0};   // mm-equivalent cost per pogo edge
-    double wThrough{8.0};  // mm-equivalent cost per pass through a hole
+    double wPogo{20.0};       // mm-equivalent cost per pogo edge
     double wConnector{40.0};  // mm-equivalent cost per connector housing put to use
-    double wInside{20.0};     // mm-equivalent cost per cable cut across the inside
     double wHole{8.0};        // mm-equivalent cost per hole a cable goes through
     double wLen{1.0};         // cost per mm of cable
     double wCross{5.0};       // mm-equivalent cost per crossing of two nets' cables on one side
@@ -45,31 +41,23 @@ struct params {
     double pogoPadSetback{3.0};            // pad row distance from its seam, on the pad tile
     double pogoStandoff{2.5};              // male housing face to pad tile surface
 
-    // field and lanes
-    int subdivisions{4};            // midpoint subdivision rounds per face for the field mesh
-    double hingeAlignWeight{1.0};   // soft alignment weight for faces touching a hinge
+    // holes and cable runs
     double maxRun{60.0};            // longest straight cable run between two anchors
     double holeEdgeClearance{1.5};  // min distance from hole centre to tile edge
 
-    // cable: hole size and lane spacing follow from it
+    // cable: hole size and wire pitch follow from it
     int cableAwg{22};               // only 22 is accepted
     double cableDiameter{1.57};     // UL1007 22 AWG 7/30, Southwire nominal OD
     double holeClearance{0.2};      // hole diameter over cable diameter
     double holeWeb{1.3};            // material left between neighbouring holes
 
     double hole_diameter() const;
-    double wire_pitch() const;      // lane spacing, and the shortest cable run between two holes
+    double wire_pitch() const;      // the shortest cable run between two holes
 
     // parts
     double ledInset{0.55};          // LED sits this fraction of the way from centroid to a corner
     int ledPadCables{2};            // cables soldered to one LED pad: in and out
     int batteryPadCables{3};        // cables soldered to one battery holder pad
-
-    // PathFinder
-    int maxIterations{60};
-    double presentFactorStart{0.5};
-    double presentFactorGrowth{1.6};
-    double historyIncrement{1.0};
 };
 
 void to_json(nlohmann::json& j, const params& p);

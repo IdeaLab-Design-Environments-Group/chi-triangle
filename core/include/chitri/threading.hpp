@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "chitri/graph.hpp"
-#include "chitri/router.hpp"
 
 // Hand-threading instructions for a routed net, on any routing graph.
 namespace chitri {

@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(chitriangle LANGUAGES CXX)
 
-# Directional v3 headers use C++20.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -14,18 +13,9 @@ include(FetchContent)
 
 # Header-only deps: SOURCE_SUBDIR points at a missing folder so their own CMake never runs.
 FetchContent_Declare(
-  directional
-  GIT_REPOSITORY https://github.com/avaxman/Directional.git
-  GIT_TAG v3.0.0
-  GIT_SHALLOW TRUE
-  GIT_SUBMODULES ""
-  SOURCE_SUBDIR no-cmake
-)
-FetchContent_Declare(
-  libigl
-  GIT_REPOSITORY https://github.com/libigl/libigl.git
-  GIT_TAG v2.6.0
-  GIT_SHALLOW TRUE
+  eigen
+  URL https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   SOURCE_SUBDIR no-cmake
 )
 FetchContent_Declare(
@@ -60,20 +50,15 @@ FetchContent_Declare(
   GIT_TAG v1.16.1
   GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(directional libigl json cdt clipper2 highs)
+FetchContent_MakeAvailable(eigen json cdt clipper2 highs)
 
 add_library(geometry_deps INTERFACE)
-# Eigen comes vendored inside Directional, the version it is tested against.
-target_include_directories(geometry_deps SYSTEM INTERFACE
-  ${directional_SOURCE_DIR}/external/eigen
-  ${directional_SOURCE_DIR}/include
-  ${libigl_SOURCE_DIR}/include)
+target_include_directories(geometry_deps SYSTEM INTERFACE ${eigen_SOURCE_DIR})
 
 add_library(chitri
   src/params.cpp
   src/net.cpp
   src/graph.cpp
-  src/router.cpp
   src/verify.cpp
   src/threading.cpp
   src/freespace.cpp
@@ -114,11 +99,9 @@ if(CHITRI_BUILD_TESTS)
   add_executable(chitri_tests
     tests/net_test.cpp
     tests/graph_test.cpp
-    tests/router_test.cpp
     tests/verify_test.cpp
     tests/params_test.cpp
     tests/footprint_test.cpp
-    tests/space_test.cpp
     tests/threading_test.cpp
     tests/overlap_test.cpp
     tests/cables_test.cpp
@@ -134,8 +117,8 @@ if(CHITRI_BUILD_TESTS)
   add_test(NAME chitri_tests COMMAND chitri_tests)
 endif()
 
-# pogo, field, lanes and graph construction
-target_sources(chitri PRIVATE src/pogo.cpp src/field.cpp src/lanes.cpp src/directional_ops.cpp src/board.cpp src/solve.cpp src/export.cpp src/footprint.cpp src/space.cpp)
+# pogo and board construction
+target_sources(chitri PRIVATE src/pogo.cpp src/board.cpp src/solve.cpp src/export.cpp src/footprint.cpp)
 if(CHITRI_BUILD_TESTS)
-  target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/field_test.cpp tests/lanes_test.cpp tests/board_test.cpp tests/solve_test.cpp tests/export_test.cpp)
+  target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/board_test.cpp tests/solve_test.cpp tests/export_test.cpp)
 endif()

@@ -7,7 +7,6 @@
 #include "chitri/board.hpp"
 #include "chitri/cables.hpp"
 #include "chitri/milp.hpp"
-#include "chitri/router.hpp"
 
 // One MILP picks every net's cables and the pogo connectors together.
 namespace chitri {

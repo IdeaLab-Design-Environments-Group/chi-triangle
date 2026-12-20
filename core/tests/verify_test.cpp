@@ -139,7 +139,7 @@ TEST(Verify, PinLeadFromTheUndersideIsAccepted)
     auto pr = fx::stitch(id);
     pr.g.nodes[id.pb].kind = chitri::node_kind::pogo_end;
     pr.g.nodes[id.pb].side = chitri::layer_side::bottom;
-    pr.g.edges.push_back({id.h1b, id.pb, chitri::edge_kind::pad, chitri::layer_side::bottom, 1, 0});
+    pr.g.edges.push_back({id.h1b, id.pb, chitri::edge_kind::pad, chitri::layer_side::bottom, 1});
     const int lead = static_cast<int>(pr.g.edges.size()) - 1;
     const auto routes = all_edges_per_net(pr, {{id.pad_a, id.through1, lead}});
     const auto v = chitri::verify(pr.g, pr.terminals, routes, close_tol);

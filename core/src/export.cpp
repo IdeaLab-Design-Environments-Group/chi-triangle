@@ -27,10 +27,8 @@ const char* kind_name(edge_kind k)
     switch (k) {
     case edge_kind::run: return "run";
     case edge_kind::through: return "through";
-    case edge_kind::hinge: return "hinge";
     case edge_kind::pogo: return "pogo";
     case edge_kind::pad: return "pad";
-    case edge_kind::inside: return "inside";
     }
     return "run";
 }
@@ -57,34 +55,6 @@ json face_json(const face& f)
             {"offset", pt(f.offset)},
             {"sides", sides},
             {"hinge", hinge}};
-}
-
-json field_json(const board& b)
-{
-    json out = json::array();
-    for (const face_field& ff : b.fields)
-        for (int t = 0; t < ff.mesh.F.rows(); ++t) {
-            const vec2 c = (ff.mesh.V.row(ff.mesh.F(t, 0)) + ff.mesh.V.row(ff.mesh.F(t, 1)) +
-                            ff.mesh.V.row(ff.mesh.F(t, 2)))
-                               .head<2>() /
-                           3;
-            out.push_back({{"face", ff.mesh.face},
-                           {"pos", pt(c)},
-                           {"dirs", {pt(vec2{ff.dirs.row(t).segment<2>(0)}), pt(vec2{ff.dirs.row(t).segment<2>(2)})}}});
-        }
-    return out;
-}
-
-json lanes_json(const board& b)
-{
-    json out = json::array();
-    for (const face_lanes& fl : b.lanes)
-        for (const lane& l : fl.lanes) {
-            json pts = json::array();
-            for (const vec2& p : l.points) pts.push_back(pt(p));
-            out.push_back({{"face", l.face}, {"family", l.family}, {"value", l.value}, {"points", pts}});
-        }
-    return out;
 }
 
 // Which net uses each node: -1 if none.
@@ -177,7 +147,6 @@ std::string node_label(const board& b, int v)
         const std::string joint = (joints[q.seam].hinge ? "hinge " : "seam ") + std::to_string(number);
         return joint + " pin " + std::to_string(q.index + 1) + (n.face == q.pin_face ? " (male)" : " (female)");
     }
-    case node_kind::hinge_slot: return "hinge slot " + std::to_string(n.source_id);
     }
     return "node " + std::to_string(v);
 }
@@ -216,18 +185,10 @@ json verification_json(const verification& v)
 
 json stats_json(const solution& s)
 {
-    bool fallback = false;
     json notes = json::array();
-    for (const face_lanes& fl : s.b.lanes)
-        if (fl.method == lane_method::lattice_fallback) {
-            fallback = true;
-            notes.push_back("face " + std::to_string(fl.face) + " used the lattice fallback: " + fl.note);
-        }
     if (!s.routes.converged)
         notes.push_back("router did not converge in " + std::to_string(s.routes.iterations) + " iterations");
-    return {{"iterations", s.routes.iterations},
-            {"fieldMethod", fallback ? "lattice-fallback" : "integrated"},
-            {"notes", notes}};
+    return {{"iterations", s.routes.iterations}, {"notes", notes}};
 }
 
 }  // namespace
@@ -253,13 +214,6 @@ nlohmann::json result_json(const solution& s, const params& /*given*/)
         const bool through = through_node[h.top_node] || through_node[h.bottom_node];
         holes.push_back({{"id", i}, {"face", h.face}, {"pos", pt(h.pos)}, {"net", net_or_null(net, b.terminals)},
                          {"through", through}});
-    }
-
-    json slots = json::array();
-    for (std::size_t i = 0; i < b.slots.size(); ++i) {
-        const hinge_slot& sl = b.slots[i];
-        const int net = std::max({used[sl.centre_top], used[sl.flap_top], used[sl.centre_bottom], used[sl.flap_bottom]});
-        slots.push_back({{"id", i}, {"flap", sl.flap}, {"pos", pt(sl.pos)}, {"net", net_or_null(net, b.terminals)}});
     }
 
     json pogos = json::array();
@@ -318,10 +272,11 @@ nlohmann::json result_json(const solution& s, const params& /*given*/)
     return {{"version", 1},
             {"params", p},
             {"faces", faces},
-            {"field", field_json(b)},
-            {"lanes", lanes_json(b)},
+            // kept empty for older viewers
+            {"field", json::array()},
+            {"lanes", json::array()},
             {"holes", holes},
-            {"hingeSlots", slots},
+            {"hingeSlots", json::array()},
             {"pogoPairs", pogos},
             {"pogoConnectors", connectors},
             {"components", parts},

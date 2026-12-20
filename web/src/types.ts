@@ -167,16 +167,13 @@ export interface RouteResult {
   nets: readonly Net[];
   threading: readonly NetThreading[];
   verification: Verification;
-  stats: { iterations: number; fieldMethod: string; notes: readonly string[] };
+  stats: { iterations: number; fieldMethod?: string; notes: readonly string[] };
 }
 
 export interface RouteParams {
   L: number;
-  wField: number;
-  wHinge: number;
   wPogo: number;
   wConnector: number;
-  wInside: number;
   pogoPins: SeamPins;
 }
 

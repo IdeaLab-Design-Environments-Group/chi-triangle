@@ -24,34 +24,10 @@ inline int add_node(routing_graph& g, int resource = -1, const vec3& folded = ve
     return static_cast<int>(g.nodes.size()) - 1;
 }
 
-inline int add_edge(routing_graph& g, int a, int b, edge_kind kind, double length,
-                    double field_angle = 0)
+inline int add_edge(routing_graph& g, int a, int b, edge_kind kind, double length)
 {
-    g.edges.push_back(edge{a, b, kind, layer_side::none, length, field_angle});
+    g.edges.push_back(edge{a, b, kind, layer_side::none, length});
     return static_cast<int>(g.edges.size()) - 1;
-}
-
-// s-a-t costs 2, s-b-t costs 4, the direct s-t run is misaligned and costs 4.5
-struct diamond_ids {
-    int s, a, b, t;
-    int sa, at, sb, bt, st;
-};
-
-inline problem diamond(diamond_ids& id)
-{
-    problem pr;
-    auto& g = pr.g;
-    id.s = add_node(g);
-    id.a = add_node(g);
-    id.b = add_node(g);
-    id.t = add_node(g);
-    id.sa = add_edge(g, id.s, id.a, edge_kind::run, 1);
-    id.at = add_edge(g, id.a, id.t, edge_kind::run, 1);
-    id.sb = add_edge(g, id.s, id.b, edge_kind::run, 2);
-    id.bt = add_edge(g, id.b, id.t, edge_kind::run, 2);
-    id.st = add_edge(g, id.s, id.t, edge_kind::run, 1.5, 0.785398163397448);
-    pr.terminals = {{"SIG", {id.s, id.t}}};
-    return pr;
 }
 
 // Both nets want the middle node m; only net B has a detour through d.
@@ -80,24 +56,6 @@ inline problem crossing(crossing_ids& id)
     return pr;
 }
 
-// Like crossing, but with no detour: both nets must pass through m.
-inline problem bottleneck()
-{
-    problem pr;
-    auto& g = pr.g;
-    const int a1 = add_node(g);
-    const int b1 = add_node(g);
-    const int a2 = add_node(g);
-    const int b2 = add_node(g);
-    const int m = add_node(g);
-    add_edge(g, a1, m, edge_kind::run, 1);
-    add_edge(g, m, b1, edge_kind::run, 1);
-    add_edge(g, a2, m, edge_kind::run, 1);
-    add_edge(g, m, b2, edge_kind::run, 1);
-    pr.terminals = {{"PWR", {a1, b1}}, {"GND", {a2, b2}}};
-    return pr;
-}
-
 // Centre c joins three terminals; a spare leaf x hangs off c.
 struct star_ids {
     int c, t0, t1, t2, x;
@@ -118,26 +76,6 @@ inline problem star(star_ids& id)
     add_edge(g, id.c, id.x, edge_kind::run, 1);
     add_edge(g, id.t0, id.t1, edge_kind::run, 10);
     pr.terminals = {{"SIG", {id.t0, id.t1, id.t2}}};
-    return pr;
-}
-
-// p0-p1 by one pogo edge, or p0-x by a hinge and x-p1 by a 1 mm run.
-struct pogo_ids {
-    int p0, p1, x;
-    int pogo, hinge, run;
-};
-
-inline problem pogo_or_hinge(pogo_ids& id)
-{
-    problem pr;
-    auto& g = pr.g;
-    id.p0 = add_node(g);
-    id.p1 = add_node(g);
-    id.x = add_node(g);
-    id.pogo = add_edge(g, id.p0, id.p1, edge_kind::pogo, 0);
-    id.hinge = add_edge(g, id.p0, id.x, edge_kind::hinge, 0);
-    id.run = add_edge(g, id.x, id.p1, edge_kind::run, 1);
-    pr.terminals = {{"SIG", {id.p0, id.p1}}};
     return pr;
 }
 
@@ -194,7 +132,7 @@ inline problem stitch(stitch_ids& id)
     id.h2t = add_node(g, h2);
     id.h2b = add_node(g, h2);
     const auto add = [&](int a, int b, edge_kind kind, layer_side side, double len) {
-        g.edges.push_back(edge{a, b, kind, side, len, 0});
+        g.edges.push_back(edge{a, b, kind, side, len});
         return static_cast<int>(g.edges.size()) - 1;
     };
     id.pad_a = add(id.pa, id.h1t, edge_kind::pad, layer_side::top, 1);
@@ -205,33 +143,6 @@ inline problem stitch(stitch_ids& id)
     id.pad_b = add(id.h2t, id.pb, edge_kind::pad, layer_side::top, 1);
     id.direct = add(id.pa, id.pb, edge_kind::pad, layer_side::top, 4);
     pr.terminals = {{"SIG", {id.pa, id.pb}}};
-    return pr;
-}
-
-// PWR can only cross on connector 0. GND crosses more cheaply on connector 1, or on a spare pin
-// of connector 0 plus a 3 mm run.
-struct connector_ids {
-    int pwr_pin, gnd_pin0, gnd_pin1;
-};
-
-inline problem two_connectors(connector_ids& id)
-{
-    problem pr;
-    auto& g = pr.g;
-    const int a1 = add_node(g);
-    const int b1 = add_node(g);
-    const int a2 = add_node(g);
-    const int b2 = add_node(g);
-    const int x = add_node(g);
-    const auto pogo = [&](int a, int b, int group) {
-        g.edges.push_back(edge{a, b, edge_kind::pogo, layer_side::none, 0, 0, group});
-        return static_cast<int>(g.edges.size()) - 1;
-    };
-    id.pwr_pin = pogo(a1, b1, 0);
-    id.gnd_pin0 = pogo(a2, x, 0);
-    add_edge(g, x, b2, edge_kind::run, 3);
-    id.gnd_pin1 = pogo(a2, b2, 1);
-    pr.terminals = {{"PWR", {a1, b1}}, {"GND", {a2, b2}}};
     return pr;
 }
 

@@ -3,7 +3,7 @@ import { emptySeams, jointName, paramsFromResult } from '../src/paramsPanel';
 
 describe('paramsFromResult', () => {
   it('picks the tunable keys and fills defaults', () => {
-    expect(paramsFromResult({ L: 80, wirePitch: 3 })).toMatchObject({ L: 80, wHinge: 30, wConnector: 10 });
+    expect(paramsFromResult({ L: 80, wirePitch: 3 })).toMatchObject({ L: 80, wPogo: 20, wConnector: 10 });
     expect(paramsFromResult({ wConnector: 12 }).wConnector).toBe(12);
   });
 });

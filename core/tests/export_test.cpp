@@ -60,7 +60,9 @@ TEST_F(ExportTest, FacesCarryPoseAndHinge)
 TEST_F(ExportTest, CountsMatchTheSolution)
 {
     EXPECT_EQ(j()["holes"].size(), s().b.holes.size());
-    EXPECT_EQ(j()["hingeSlots"].size(), s().b.slots.size());
+    EXPECT_TRUE(j()["field"].empty());
+    EXPECT_TRUE(j()["lanes"].empty());
+    EXPECT_TRUE(j()["hingeSlots"].empty());
     EXPECT_EQ(j()["pogoPairs"].size(), s().b.pogos.size());
     EXPECT_EQ(j()["pogoConnectors"].size(), s().b.connectors.size());
     for (const auto& c : j()["pogoConnectors"]) {
@@ -143,15 +145,14 @@ TEST_F(ExportTest, VerificationAndStatsCopied)
 {
     EXPECT_EQ(j()["verification"]["ok"], s().check.ok);
     EXPECT_EQ(j()["stats"]["iterations"], s().routes.iterations);
-    EXPECT_EQ(j()["stats"]["fieldMethod"], "integrated");
 }
 
-TEST_F(ExportTest, SegmentSidesOnRunsPadsAndHinges)
+TEST_F(ExportTest, SegmentSidesOnRunsAndPads)
 {
     for (const auto& n : j()["nets"]) {
         for (const auto& seg : n["segments"]) {
             const std::string kind = seg["kind"];
-            EXPECT_EQ(seg["side"].is_null(), kind == "through" || kind == "pogo" || kind == "inside") << kind;
+            EXPECT_EQ(seg["side"].is_null(), kind == "through" || kind == "pogo") << kind;
         }
         EXPECT_GT(n["length"].get<double>(), 0.0);
     }

@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "chitri/graph.hpp"
-#include "chitri/router.hpp"
 
 // Connectivity check in the folded pose against the schematic.
 namespace chitri {

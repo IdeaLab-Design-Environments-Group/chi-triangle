@@ -21,11 +21,8 @@ export function jointName(joint: number): string {
 export function paramsFromResult(p: Record<string, number | readonly number[]>): RouteParams {
   return {
     L: num(p.L, 60),
-    wField: num(p.wField, 0.5),
-    wHinge: num(p.wHinge, 30),
     wPogo: num(p.wPogo, 20),
     wConnector: num(p.wConnector, 10),
-    wInside: num(p.wInside, 20),
     pogoPins: seamPins(p.pogoPins),
   };
 }

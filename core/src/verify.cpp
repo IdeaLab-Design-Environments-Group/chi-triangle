@@ -1,7 +1,6 @@
 #include "chitri/verify.hpp"
 
 #include "chitri/overlap.hpp"
-#include "chitri/space.hpp"
 
 #include <map>
 #include <numeric>
@@ -11,6 +10,9 @@
 namespace chitri {
 
 namespace {
+
+// Pin pitches next to a pogo pin where two nets' cables may run close: they converge on neighbouring pins.
+constexpr double pin_fan_pitches = 1.0;
 
 class disjoint_sets {
 public:
@@ -101,7 +103,7 @@ int check_cables(const routing_graph& g, const std::vector<terminal_set>& termin
 
 bool on_face(const edge& e) { return e.kind == edge_kind::run || e.kind == edge_kind::pad; }
 
-// A face cable with the stretch next to a pogo pin left off, as the router leaves it free.
+// A face cable with the stretch next to a pogo pin left off.
 std::pair<vec2, vec2> off_pins(const node& a, const node& b, double pitch)
 {
     const vec2 d = b.pos - a.pos;
@@ -113,7 +115,7 @@ std::pair<vec2, vec2> off_pins(const node& a, const node& b, double pitch)
     return {a.pos + ta * d, b.pos - tb * d};
 }
 
-// Two nets' cables may cross but not lie along one another on a face or touch across the inside.
+// Two nets' cables may cross but not lie along one another on a face.
 int check_room(const routing_graph& g, const std::vector<net_route>& routes, double cable, double pitch,
                std::vector<std::string>& messages)
 {
@@ -136,8 +138,6 @@ int check_room(const routing_graph& g, const std::vector<net_route>& routes, dou
                         const auto [f0, f1] = off_pins(fa, fb, pitch);
                         clash = (e1 - e0).norm() > 0 && (f1 - f0).norm() > 0 && same_strip(e0, e1, f0, f1, cable);
                     }
-                    else if (e.kind == edge_kind::inside && f.kind == edge_kind::inside)
-                        clash = inside_gap(ea.folded, eb.folded, fa.folded, fb.folded, cable) < touch_fraction * cable;
                     if (!clash) continue;
                     messages.push_back(routes[x].net + " edge " + std::to_string(i) + " and " + routes[y].net +
                                        " edge " + std::to_string(j) + " lie in the same place");

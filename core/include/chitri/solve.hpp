@@ -2,7 +2,6 @@
 #define CHITRI_SOLVE_HPP
 
 #include "chitri/board.hpp"
-#include "chitri/router.hpp"
 #include "chitri/verify.hpp"
 
 #include <vector>

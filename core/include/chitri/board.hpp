@@ -4,15 +4,13 @@
 #include <string>
 #include <vector>
 
-#include "chitri/field.hpp"
 #include "chitri/footprint.hpp"
 #include "chitri/graph.hpp"
-#include "chitri/lanes.hpp"
 #include "chitri/net.hpp"
 #include "chitri/params.hpp"
 #include "chitri/pogo.hpp"
 
-// Everything between the params and the router: net, field, lanes, parts and the routing graph.
+// Everything the cable selection starts from: net, pogo candidates, parts and their graph nodes.
 namespace chitri {
 
 inline const std::string pwr_net{"PWR"};
@@ -46,38 +44,24 @@ struct hole_site {
     int bottom_node{};
 };
 
-// A wire crosses a hinge on one side of the tulle; both sides share the slot.
-struct hinge_slot {
-    int flap{};
-    vec2 pos{vec2::Zero()};
-    int centre_top{};
-    int flap_top{};
-    int centre_bottom{};
-    int flap_bottom{};
-};
-
 struct board {
     chitri::params params;  // as given, with pogoPitch taken from the pin header footprint
     tet_net net;
-    std::vector<face_field> fields;
-    std::vector<face_lanes> lanes;
     std::vector<pogo_connector> connectors;
     std::vector<pogo_pair> pogos;
     std::vector<int> pogo_pin_nodes;
     std::vector<int> pogo_pad_nodes;
     std::vector<part> parts;
-    std::vector<hole_site> holes;
-    std::vector<hinge_slot> slots;
+    std::vector<hole_site> holes;  // filled by apply_selection
     routing_graph graph;
     std::vector<terminal_set> terminals;  // PWR then GND, battery pad first in each
 };
 
 // Three LEDs per face at params::ledInset towards each corner, battery at the centre face's centroid,
 // each sized and padded from its footprint.
-std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>& fields, const params& p,
-                              const parts_library& lib);
+std::vector<part> place_parts(const tet_net& net, const params& p, const parts_library& lib);
 
-// Steps 1 to 5: net, pogo candidates, field, lanes and holes, routing graph.
+// Net, pogo candidates and parts, with graph nodes for pads and pogo ends.
 board build_board(const params& p);
 
 }  // namespace chitri

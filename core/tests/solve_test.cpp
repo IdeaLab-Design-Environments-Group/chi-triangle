@@ -26,12 +26,15 @@ void expect_verified(const chitri::solution& s)
     EXPECT_EQ(pads, 26);  // 24 LED pads plus 2 battery pads
 }
 
-// Faces connect only through pogo connectors: no cable wraps a hinge or cuts across the inside.
+// Faces connect only through pogo connectors: every other used edge stays on one face.
 void expect_pogo_only(const chitri::solution& s)
 {
     EXPECT_GT(total(s, chitri::edge_kind::pogo), 0);
-    EXPECT_EQ(total(s, chitri::edge_kind::hinge), 0);
-    EXPECT_EQ(total(s, chitri::edge_kind::inside), 0);
+    const auto& g = s.b.graph;
+    for (const auto& r : s.routes.nets)
+        for (const int i : r.edges)
+            if (g.edges[i].kind != chitri::edge_kind::pogo)
+                EXPECT_EQ(g.nodes[g.edges[i].a].face, g.nodes[g.edges[i].b].face) << r.net << " edge " << i;
 }
 
 // One solve at the defaults, shared: solving is the slow part of the suite.
@@ -67,8 +70,7 @@ TEST(Solve, VerifierCatchesBridgeBetweenNets)
     const int pwr = s.b.terminals[0].nodes.front();
     const int gnd = s.b.terminals[1].nodes.front();
     s.routes.nets[0].edges.push_back(static_cast<int>(g.edges.size()));
-    g.edges.push_back({pwr, gnd, chitri::edge_kind::run, chitri::layer_side::top, 1.0, 0});
-    g.edge_space.emplace_back();
+    g.edges.push_back({pwr, gnd, chitri::edge_kind::run, chitri::layer_side::top, 1.0});
     const auto v = chitri::verify(g, s.b.terminals, s.routes.nets, chitri::pogo_close_tol);
     EXPECT_FALSE(v.ok);
     EXPECT_FALSE(v.shorts.empty());

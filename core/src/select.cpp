@@ -300,7 +300,7 @@ std::vector<net_route> apply_selection(board& b, const selection& s)
         b.pogo_pin_nodes[q] = pin;
         b.pogo_pad_nodes[q] = pad;
         pogo_edge[q] = static_cast<int>(g.edges.size());
-        edge e{pin, pad, edge_kind::pogo, layer_side::none, 0, 0};
+        edge e{pin, pad, edge_kind::pogo, layer_side::none, 0};
         e.group = b.pogos[q].connector;
         g.edges.push_back(e);
     }
@@ -308,7 +308,6 @@ std::vector<net_route> apply_selection(board& b, const selection& s)
     std::vector<net_route> routes(b.terminals.size());
     for (std::size_t n = 0; n < b.terminals.size(); ++n) routes[n].net = b.terminals[n].net;
     b.holes.clear();
-    b.slots.clear();
     const auto add_node = [&](node_kind kind, int face, layer_side side, const vec2& pos, int resource, int source) {
         node n;
         n.kind = kind;
@@ -346,16 +345,15 @@ std::vector<net_route> apply_selection(board& b, const selection& s)
             const bool pad = is_pad(g.nodes[at].kind) || is_pad(g.nodes[next].kind) ||
                              g.nodes[at].kind == node_kind::pogo_end || g.nodes[next].kind == node_kind::pogo_end;
             edges.push_back(static_cast<int>(g.edges.size()));
-            g.edges.push_back({at, next, pad ? edge_kind::pad : edge_kind::run, seg.side, (seg.b - seg.a).norm(), 0});
+            g.edges.push_back({at, next, pad ? edge_kind::pad : edge_kind::run, seg.side, (seg.b - seg.a).norm()});
             if (after >= 0) {
                 edges.push_back(static_cast<int>(g.edges.size()));
-                g.edges.push_back({next, after, edge_kind::through, layer_side::none, 0, 0});
+                g.edges.push_back({next, after, edge_kind::through, layer_side::none, 0});
                 at = after;
             }
         }
     }
     for (const auto& [q, n] : s.pogo_use) routes[n].edges.push_back(pogo_edge[q]);
-    g.edge_space.assign(g.edges.size(), {});
     b.graph = std::move(g);
     return routes;
 }
