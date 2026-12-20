@@ -9,8 +9,6 @@ namespace {
 
 constexpr double coin_cell_radius = 10.0;  // CR2032: 20 mm across
 
-vec2 centroid(const face& f) { return (f.flat[0] + f.flat[1] + f.flat[2]) / 3; }
-
 class graph_builder {
 public:
     explicit graph_builder(board& b) : b_{b} {}
@@ -109,12 +107,12 @@ part make_part(std::string id, part_kind kind, int face, const vec2& pos, const 
 
 }  // namespace
 
-std::vector<part> place_parts(const tet_net& net, const params& p, const parts_library& lib)
+std::vector<part> place_parts(const net& net, const params& p, const parts_library& lib)
 {
     std::vector<part> parts;
     for (const face& f : net.faces) {
-        const vec2 c = centroid(f);
-        for (int k = 0; k < 3; ++k) {
+        const vec2 c = f.centroid();
+        for (int k = 0; k < f.corners(); ++k) {
             const vec2 pos = c + p.ledInset * (f.flat[k] - c);
             // pointing at the corner, PWR inward: PWR rings the inside of the face, GND the outside
             const vec2 radial = (f.flat[k] - c).normalized();
@@ -122,20 +120,22 @@ std::vector<part> place_parts(const tet_net& net, const params& p, const parts_l
                                       -radial, lib.led));
         }
     }
-    const face& centre = net.faces[0];
-    // towards corner 0, square to the hinge opposite it
-    const vec2 axis = (centre.flat[0] - centroid(centre)).normalized();
-    parts.push_back(make_part("BT1", part_kind::battery, 0, centroid(centre), axis, lib.battery));
+    const face& root = net.faces[0];
+    // towards corner 0; on the tetrahedron that is square to the hinge opposite it
+    const vec2 axis = (root.flat[0] - root.centroid()).normalized();
+    parts.push_back(make_part("BT1", part_kind::battery, root.id, root.centroid(), axis, lib.battery));
     return parts;
 }
 
-board build_board(const params& p)
+board build_board(const params& p) { return build_board(p, make_tet_net(p.L)); }
+
+board build_board(const params& p, chitri::net net)
 {
     board b;
     const parts_library lib = load_parts_library(default_footprint_dir());
     b.params = p;
     b.params.pogoPitch = lib.connector_pitch;
-    b.net = make_tet_net(p.L);
+    b.net = std::move(net);
     pogo_set pogo = pogo_candidates(b.net, b.params);
     b.connectors = std::move(pogo.connectors);
     b.pogos = std::move(pogo.pairs);

@@ -45,12 +45,17 @@ json face_json(const face& f)
     json hinge = nullptr;
     if (f.hinge_side) {
         const int s = *f.hinge_side;
-        hinge = {{"side", s}, {"a", pt(f.flat[s])}, {"b", pt(f.flat[(s + 1) % 3])}, {"foldAngle", f.fold_angle}};
+        hinge = {{"side", s}, {"a", pt(f.flat[s])}, {"b", pt(f.flat[(s + 1) % f.corners()])}, {"foldAngle", f.fold_angle}};
     }
+    json flat = json::array();
+    for (const vec2& p : f.flat) flat.push_back(pt(p));
+    json folded = json::array();
+    for (const vec3& p : f.folded) folded.push_back(pt(p));
     return {{"id", f.id},
             {"role", f.role == face_role::centre ? "centre" : "flap"},
-            {"flat", {pt(f.flat[0]), pt(f.flat[1]), pt(f.flat[2])}},
-            {"folded", {pt(f.folded[0]), pt(f.folded[1]), pt(f.folded[2])}},
+            {"parent", f.parent},
+            {"flat", flat},
+            {"folded", folded},
             {"rotation", rot},
             {"offset", pt(f.offset)},
             {"sides", sides},
@@ -248,7 +253,7 @@ nlohmann::json result_json(const solution& s, const params& /*given*/)
                               {"length", c.length},
                               {"width", p.pogoHousingWidth},
                               {"magnetDiameter", p.pogoMagnetDiameter},
-                              {"standoff", p.pogoStandoff},
+                              {"standoff", c.standoff},
                               {"pairs", c.pairs},
                               {"pinNets", net_per_pin},
                               {"used", populated}});

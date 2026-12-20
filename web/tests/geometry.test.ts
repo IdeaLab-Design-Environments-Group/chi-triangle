@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, cableSizes, bumpOver, bodyOutline } from '../src/geometry';
+import { easeToward, fanTriangles, heightAbove, hingeArc, insetPolygon, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, cableSizes, bumpOver, bodyOutline } from '../src/geometry';
 import { foldPoint } from '../src/fold';
 import type { Segment, Vec2, Vec3 } from '../src/types';
 import { sample } from './helpers';
@@ -10,34 +10,74 @@ function distToLine(p: Vec2, a: Vec2, b: Vec2): number {
   return Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / Math.hypot(dx, dy);
 }
 
-describe('insetTriangle', () => {
-  const tri: readonly [Vec2, Vec2, Vec2] = [[0, 0], [60, 0], [30, 51.96152422706632]];
+const polyArea = (p: readonly Vec2[]): number =>
+  p.reduce((sum, a, i) => {
+    const b = p[(i + 1) % p.length]!;
+    return sum + (a[0] * b[1] - b[0] * a[1]) / 2;
+  }, 0);
 
-  it('moves every edge inward by the gap', () => {
-    const inner = insetTriangle(tri, 0.8);
-    for (let k = 0; k < 3; k++) {
-      const a = tri[k]!;
-      const b = tri[(k + 1) % 3]!;
-      const ia = inner[k]!;
-      const ib = inner[(k + 1) % 3]!;
-      expect(distToLine(ia, a, b)).toBeCloseTo(0.8, 9);
-      expect(distToLine(ib, a, b)).toBeCloseTo(0.8, 9);
+const pentagon: readonly Vec2[] = [0, 1, 2, 3, 4].map((i) => [20 * Math.cos((2 * Math.PI * i) / 5), 20 * Math.sin((2 * Math.PI * i) / 5)]);
+
+describe('insetPolygon', () => {
+  const tri: readonly Vec2[] = [[0, 0], [60, 0], [30, 51.96152422706632]];
+  const square: readonly Vec2[] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+
+  const expectInset = (poly: readonly Vec2[], gap: number): void => {
+    const inner = insetPolygon(poly, gap);
+    expect(inner).toHaveLength(poly.length);
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k]!;
+      const b = poly[(k + 1) % poly.length]!;
+      expect(distToLine(inner[k]!, a, b)).toBeCloseTo(gap, 9);
+      expect(distToLine(inner[(k + 1) % poly.length]!, a, b)).toBeCloseTo(gap, 9);
     }
+    expect(Math.abs(polyArea(inner))).toBeLessThan(Math.abs(polyArea(poly)));
+  };
+
+  it('moves every edge of a triangle inward by the gap', () => expectInset(tri, 0.8));
+
+  it('works for a scalene triangle', () => expectInset([[0, 0], [10, 0], [2, 7]], 0.5));
+
+  it('works for a square', () => {
+    expectInset(square, 1);
+    expect(insetPolygon(square, 1)).toEqual([[1, 1], [9, 1], [9, 9], [1, 9]]);
   });
 
-  it('works for a scalene triangle', () => {
-    const t: readonly [Vec2, Vec2, Vec2] = [[0, 0], [10, 0], [2, 7]];
-    const inner = insetTriangle(t, 0.5);
-    expect(distToLine(inner[0], t[0], t[1])).toBeCloseTo(0.5, 9);
-    expect(distToLine(inner[1], t[1], t[2])).toBeCloseTo(0.5, 9);
-    expect(distToLine(inner[2], t[2], t[0])).toBeCloseTo(0.5, 9);
-  });
+  it('works for a pentagon', () => expectInset(pentagon, 1.5));
 
-  it('returns the triangle unchanged for a zero gap', () => {
-    insetTriangle(tri, 0).forEach((p, i) => {
+  it('works for clockwise winding', () => expectInset([...square].reverse(), 1));
+
+  it('returns the polygon unchanged for a zero gap', () => {
+    insetPolygon(tri, 0).forEach((p, i) => {
       expect(p[0]).toBeCloseTo(tri[i]![0], 12);
       expect(p[1]).toBeCloseTo(tri[i]![1], 12);
     });
+  });
+});
+
+describe('fanTriangles', () => {
+  it('is a single triangle for three corners', () => {
+    expect(fanTriangles(3)).toEqual([0, 1, 2]);
+  });
+
+  it('splits a square into two triangles from corner 0', () => {
+    expect(fanTriangles(4)).toEqual([0, 1, 2, 0, 2, 3]);
+  });
+
+  it('covers a pentagon exactly with same-winding triangles', () => {
+    const idx = fanTriangles(5);
+    expect(idx).toHaveLength(9);
+    let total = 0;
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = polyArea([pentagon[idx[i]!]!, pentagon[idx[i + 1]!]!, pentagon[idx[i + 2]!]!]);
+      expect(a).toBeGreaterThan(0);
+      total += a;
+    }
+    expect(total).toBeCloseTo(polyArea(pentagon), 9);
+  });
+
+  it('is empty below three corners', () => {
+    expect(fanTriangles(2)).toEqual([]);
   });
 });
 
@@ -162,15 +202,15 @@ describe('easeToward', () => {
 
 describe('toLocal', () => {
   it('inverts a face pose, lift included', () => {
-    for (const f of sample.faces) {
+    sample.faces.forEach((f, k) => {
       for (const z of [-2.5, 0, 1.5]) {
-        const p = f.flat[1];
-        const q = toLocal(f, foldPoint(f, p, 1, z));
+        const p = f.flat[1]!;
+        const q = toLocal(f, foldPoint(sample.faces, k, p, 1, z));
         expect(q[0]).toBeCloseTo(p[0], 9);
         expect(q[1]).toBeCloseTo(p[1], 9);
         expect(q[2]).toBeCloseTo(z, 9);
       }
-    }
+    });
   });
 
   it('puts each pin root standoff under its pad tile and over its riser foot', () => {
@@ -219,12 +259,13 @@ describe('magnetOffset', () => {
 
 describe('heightAbove', () => {
   it('recovers the lift of a folded point off its face', () => {
-    for (const f of sample.faces) {
+    sample.faces.forEach((f, k) => {
+      const [a, b, c] = [f.flat[0]!, f.flat[1]!, f.flat[2]!];
       for (const z of [-2, 0, 1.5]) {
-        expect(heightAbove(f, foldPoint(f, f.flat[0], 1, z))).toBeCloseTo(z, 9);
-        expect(heightAbove(f, foldPoint(f, [f.flat[1][0] * 0.5 + f.flat[2][0] * 0.5, f.flat[1][1] * 0.5 + f.flat[2][1] * 0.5], 1, z))).toBeCloseTo(z, 9);
+        expect(heightAbove(f, foldPoint(sample.faces, k, a, 1, z))).toBeCloseTo(z, 9);
+        expect(heightAbove(f, foldPoint(sample.faces, k, [b[0] * 0.5 + c[0] * 0.5, b[1] * 0.5 + c[1] * 0.5], 1, z))).toBeCloseTo(z, 9);
       }
-    }
+    });
   });
 });
 

@@ -57,6 +57,12 @@ TEST_F(ExportTest, FacesCarryPoseAndHinge)
     EXPECT_NEAR(r[0][1].get<double>(), s().b.net.faces[1].rotation(0, 1), 1e-12);
 }
 
+TEST_F(ExportTest, FacesNameTheirParent)
+{
+    EXPECT_EQ(j()["faces"][0]["parent"], -1);
+    for (int f = 1; f < 4; ++f) EXPECT_EQ(j()["faces"][f]["parent"], 0);
+}
+
 TEST_F(ExportTest, CountsMatchTheSolution)
 {
     EXPECT_EQ(j()["holes"].size(), s().b.holes.size());

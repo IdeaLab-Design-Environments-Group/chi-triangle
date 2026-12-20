@@ -1,13 +1,14 @@
 #ifndef CHITRI_NET_HPP
 #define CHITRI_NET_HPP
 
-#include <array>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include <Eigen/Core>
 
-// Regular tetrahedron cut along three edges into one large triangle: a centre face and three flaps.
+// A closed polyhedron cut along some edges and laid flat: one tile per face, joined by hinges where the
+// unfolding tree keeps an edge and by seams where it cuts one.
 namespace chitri {
 
 using vec2 = Eigen::Vector2d;
@@ -27,16 +28,20 @@ enum class face_role { centre, flap };
 struct face {
     int id{};
     face_role role{face_role::centre};
-    std::array<vec2, 3> flat;     // CCW seen from the top side
-    std::array<vec3, 3> folded;
+    int parent{-1};               // face this one hangs from in the unfolding tree; -1 for the root
+    std::vector<vec2> flat;       // convex, CCW seen from the top side
+    std::vector<vec3> folded;
     Eigen::Matrix3d rotation{Eigen::Matrix3d::Identity()};  // folded = rotation * (x, y, 0) + offset
     vec3 offset{vec3::Zero()};
-    std::array<face_side, 3> sides;
-    std::optional<int> hinge_side;  // flaps only: the side shared with the centre
-    double fold_angle{};            // flaps only: signed rotation about the hinge, flat to folded
+    std::vector<face_side> sides;
+    std::optional<int> hinge_side;  // non-root faces: the side shared with the parent
+    double fold_angle{};            // non-root faces: signed turn about hinge_side's line, flat to folded
 
+    int corners() const { return static_cast<int>(flat.size()); }
     vec3 to_folded(const vec2& p) const;
     vec2 side_point(int side, double t) const;
+    double side_length(int side) const;
+    vec2 centroid() const;  // mean of the corners
 };
 
 struct seam {
@@ -46,14 +51,34 @@ struct seam {
     int side_b{};
 };
 
-struct tet_net {
-    double edge_length{};
-    std::vector<face> faces;  // 0 is the centre, 1..3 the flaps
-    std::vector<seam> seams;  // each seam once
+struct hinge {
+    int parent{};
+    int parent_side{};
+    int child{};
+    int child_side{};
 };
 
-// Flaps fold down, so the top side of every tile ends up outside.
-tet_net make_tet_net(double edge_length);
+struct net {
+    std::vector<face> faces;  // faces[0] is the root, which stays flat
+    std::vector<seam> seams;  // each seam once
+    std::vector<hinge> hinges;
+    std::vector<int> fold_order;  // non-root faces, each folding its whole subtree, leaves first
+
+    // Whether face f lies in the subtree hanging from face top (top included).
+    bool in_subtree(int f, int top) const;
+
+    // The face whose fold brings faces a and b to their folded places relative to each other: the last fold
+    // on the tree path between them.
+    int closing_fold(int a, int b) const;
+};
+
+// Regular tetrahedron cut along three edges into one large triangle: a centre face and three flaps that
+// fold down, so the top side of every tile ends up outside.
+net make_tet_net(double edge_length);
+
+// OBJ mesh (v and f lines, faces CCW seen from outside) unfolded from its largest face along a breadth-first
+// tree. Throws std::runtime_error on a malformed or open mesh, or if two flat tiles overlap.
+net load_obj_net(const std::string& path, double scale = 1.0);
 
 }  // namespace chitri
 

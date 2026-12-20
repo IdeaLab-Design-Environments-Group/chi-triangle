@@ -58,6 +58,7 @@ target_include_directories(geometry_deps SYSTEM INTERFACE ${eigen_SOURCE_DIR})
 add_library(chitri
   src/params.cpp
   src/net.cpp
+  src/obj_net.cpp
   src/graph.cpp
   src/verify.cpp
   src/threading.cpp
@@ -111,6 +112,7 @@ if(CHITRI_BUILD_TESTS)
     tests/milp_test.cpp
   )
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
+  target_compile_definitions(chitri_tests PRIVATE CHITRI_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 
   # one process: tests share the board and the solve they build
   enable_testing()

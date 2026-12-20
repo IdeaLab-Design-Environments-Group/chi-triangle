@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
-import { facePose } from './fold';
-import { bodyOutline, bumpOver, cableSizes, easeToward, hingeArc, insetTriangle, magnetOffset, padOutline, roundCorners, stadium, wireChains } from './geometry';
+import { facePoses } from './fold';
+import type { Pose } from './fold';
+import { bodyOutline, bumpOver, cableSizes, easeToward, fanTriangles, hingeArc, insetPolygon, magnetOffset, padOutline, roundCorners, stadium, wireChains } from './geometry';
 import type { Face, Housing, PogoConnector, RouteResult, Segment, Vec2, Vec3 } from './types';
 
 const TILE_THICK = 1.5;
@@ -35,15 +36,15 @@ function standard(color: string, roughness: number): THREE.MeshStandardMaterial 
 }
 
 // Flat-coordinate geometry for one face; its group's matrix carries the fold.
-function triangleMesh(tri: readonly Vec2[], z: number, material: THREE.Material): THREE.Mesh {
-  const geo = new THREE.BufferGeometry().setFromPoints(tri.map((p) => new THREE.Vector3(p[0], p[1], z)));
-  geo.setIndex([0, 1, 2]);
+function polygonMesh(poly: readonly Vec2[], z: number, material: THREE.Material): THREE.Mesh {
+  const geo = new THREE.BufferGeometry().setFromPoints(poly.map((p) => new THREE.Vector3(p[0], p[1], z)));
+  geo.setIndex(fanTriangles(poly.length));
   geo.computeVertexNormals();
   return new THREE.Mesh(geo, material);
 }
 
-function prism(tri: readonly Vec2[], z0: number, z1: number, material: THREE.Material): THREE.Mesh {
-  const shape = new THREE.Shape(tri.map((p) => new THREE.Vector2(p[0], p[1])));
+function prism(poly: readonly Vec2[], z0: number, z1: number, material: THREE.Material): THREE.Mesh {
+  const shape = new THREE.Shape(poly.map((p) => new THREE.Vector2(p[0], p[1])));
   const geo = new THREE.ExtrudeGeometry(shape, { depth: z1 - z0, bevelEnabled: false });
   geo.translate(0, 0, z0);
   return new THREE.Mesh(geo, material);
@@ -64,8 +65,7 @@ function tube(path: readonly Vec3[], mat: THREE.Material, radius: number): THREE
   return g;
 }
 
-function poseMatrix(face: Face, t: number): THREE.Matrix4 {
-  const { rotation: r, offset: o } = facePose(face, t);
+function poseMatrix({ rotation: r, offset: o }: Pose): THREE.Matrix4 {
   return new THREE.Matrix4().set(
     r[0][0], r[0][1], r[0][2], o[0],
     r[1][0], r[1][1], r[1][2], o[1],
@@ -214,23 +214,24 @@ export class FoldedView {
   private applyFold(): void {
     const r = this.result;
     if (r === null) return;
+    const poses = facePoses(r.faces, this.fold);
     this.faceGroups.forEach((g, i) => {
-      g.matrix.copy(poseMatrix(r.faces[i]!, this.fold));
+      g.matrix.copy(poseMatrix(poses[i]!));
       g.matrixWorldNeedsUpdate = true;
     });
-    this.addHingeCables(r);
+    this.addHingeCables(r, poses);
   }
 
   // Cables crossing a hinge belong to neither face, so they are bent to the current fold.
   // Cuts across the inside are joined once folded, so they appear only at full fold.
-  private addHingeCables(r: RouteResult): void {
+  private addHingeCables(r: RouteResult, poses: readonly Pose[]): void {
     for (const o of [...this.hingeCables.children]) {
       this.hingeCables.remove(o);
       o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     }
     const levels = { top: TILE_THICK + this.wireRadius, bottom: -this.wireRadius };
     const place = (a: Segment['a']): [Vec3, Vec3] => {
-      const m = poseMatrix(r.faces[a.face]!, this.fold);
+      const m = poseMatrix(poses[a.face]!);
       const p = new THREE.Vector3(a.pos[0], a.pos[1], 0).applyMatrix4(m);
       const n = new THREE.Vector3(0, 0, 1).transformDirection(m);
       return [[p.x, p.y, p.z], [n.x, n.y, n.z]];
@@ -280,13 +281,13 @@ export class FoldedView {
   }
 
   private addTile(g: THREE.Group, f: Face): void {
-    const tri = f.flat;
-    g.add(triangleMesh(tri, 0, this.materials.cloth));
-    g.add(prism(insetTriangle([tri[0]!, tri[1]!, tri[2]!], TILE_GAP), 0, TILE_THICK, this.materials.tile));
+    const poly = f.flat;
+    g.add(polygonMesh(poly, 0, this.materials.cloth));
+    g.add(prism(insetPolygon(poly, TILE_GAP), 0, TILE_THICK, this.materials.tile));
     f.sides.forEach((side, k) => {
       if (side.kind !== 'hinge') return;
-      const a = tri[k]!;
-      const b = tri[(k + 1) % 3]!;
+      const a = poly[k]!;
+      const b = poly[(k + 1) % poly.length]!;
       const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], LIFT), new THREE.Vector3(b[0], b[1], LIFT)]);
       g.add(new THREE.Line(geo, this.materials.hinge));
     });
@@ -380,7 +381,7 @@ export class FoldedView {
       this.faceGroups[c.female.face]!.add(female);
 
       // the male side is modelled in the pad tile's frame, then carried rigidly by the pin tile
-      const padToPin = poseMatrix(pinFace, 1).invert().multiply(poseMatrix(padFace, 1));
+      const padToPin = poseMatrix(pinFace).invert().multiply(poseMatrix(padFace));
       const male = this.housing(c, c.female, -c.standoff - MALE_HEIGHT, -c.standoff, this.materials.housing, pitch);
       c.pairs.forEach((id, k) => {
         const q = r.pogoPairs[id]!;

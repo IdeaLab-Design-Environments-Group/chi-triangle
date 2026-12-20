@@ -12,7 +12,7 @@
 // parallel to the female one when folded, so pins press straight down onto their pads.
 namespace chitri {
 
-// Where two faces meet: the three seams, then the three hinges.
+// Where two faces meet: the seams, then the hinges.
 struct joint {
     int face_a{};
     int side_a{};
@@ -21,7 +21,23 @@ struct joint {
     bool hinge{};
 };
 
-std::vector<joint> net_joints(const tet_net& net);
+std::vector<joint> net_joints(const net& net);
+
+// Connector section across one joint. params values hold where they fit: a sharp joint moves the pads in to
+// keep the riser above the pin tile, a flat one raises the standoff to keep the riser foot as far from the edge
+// as the pad.
+struct joint_geometry {
+    double dihedral{};     // inside angle between the two tiles when folded
+    double riser_angle{};  // pin tile to male housing face
+    double standoff{};
+    double pad_setback{};
+    double pin_setback{};
+};
+
+joint_geometry pogo_geometry(double dihedral, const params& p);
+
+// Inside angle between the joint's two tiles in the folded pose.
+double dihedral_angle(const net& net, const joint& j);
 
 struct pogo_pair {
     int seam{};               // joint index into net_joints
@@ -30,7 +46,7 @@ struct pogo_pair {
     int pin_face{};
     vec2 pin{vec2::Zero()};   // flat, on pin_face: foot of the riser under the pin
     int pad_face{};
-    vec2 pad{vec2::Zero()};   // flat, on pad_face, params::pogoPadSetback from the seam
+    vec2 pad{vec2::Zero()};   // flat, on pad_face, the joint's pad_setback from the seam
     vec3 meet{vec3::Zero()};  // pin tip on pad, folded
     vec3 base{vec3::Zero()};  // pin root on the male housing face, folded; standoff above the pad
     double riser{};           // pin root height above pin_face, on its inner side
@@ -47,6 +63,7 @@ struct pogo_connector {
     vec2 female_centre{vec2::Zero()};
     vec2 female_dir{vec2::UnitX()};
     double length{};
+    double standoff{};
     std::vector<int> pairs;  // into pogo_set::pairs, in pin order
 };
 
@@ -58,13 +75,12 @@ struct pogo_set {
 double pogo_housing_length(int pins, const params& p);
 
 // Up to params::pogoCandidatesPerJoint housings of params::pogoPins pins per joint, every pin inside a
-// closing interval, spaced by housing length plus params::pogoConnectorGap. Fold order: flap ids fold in
-// increasing order, so a seam closes when its later flap swings onto the earlier one, and a hinge when its
-// flap swings onto the centre. Pins run along the pad tile's normal.
-pogo_set pogo_candidates(const tet_net& net, const params& p);
+// closing interval, spaced by housing length plus params::pogoConnectorGap. A joint closes in the last fold
+// of net::fold_order on the tree path between its faces. Pins run along the pad tile's normal.
+pogo_set pogo_candidates(const net& net, const params& p);
 
 // Intervals of t in [0, 1] along joint side_a where a pin closes within params::pogoMaxAxisAngle of its axis.
-std::vector<std::pair<double, double>> closing_intervals(const tet_net& net, const joint& j, const params& p);
+std::vector<std::pair<double, double>> closing_intervals(const net& net, const joint& j, const params& p);
 
 // Whether q, on the given face, lies within margin of either housing of c.
 bool pogo_covers(const pogo_connector& c, int face, const vec2& q, double margin, const params& p);

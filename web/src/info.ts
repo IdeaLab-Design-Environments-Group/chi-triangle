@@ -57,9 +57,6 @@ export function renderLegend(root: HTMLElement): void {
 }
 
 const LAYER_LABELS: Record<keyof Layers, string> = {
-  field: 'cross field',
-  lanes: 'lanes',
-  freeHoles: 'free holes',
   pogoCandidates: 'unused connectors',
 };
 

@@ -48,7 +48,8 @@
     },
     "faces": {
       "type": "array",
-      "minItems": 4, "maxItems": 4,
+      "description": "Polygon faces of the unfolded mesh, the root first. A face's pose at fold fraction t is its parent's pose composed with a rotation about its own hinge line a->b (flat coordinates, z = 0) by t * foldAngle; the root stays flat",
+      "minItems": 1,
       "items": {
         "type": "object",
         "required": ["id", "role", "flat", "folded", "rotation", "offset", "sides", "hinge"],
@@ -56,13 +57,14 @@
         "properties": {
           "id": { "type": "integer", "minimum": 0 },
           "role": { "type": "string", "enum": ["centre", "flap"] },
-          "flat": { "type": "array", "items": { "$ref": "#/definitions/vec2" }, "minItems": 3, "maxItems": 3 },
-          "folded": { "type": "array", "items": { "$ref": "#/definitions/vec3" }, "minItems": 3, "maxItems": 3 },
+          "parent": { "description": "Face this one hangs from in the unfolding tree; -1 for the root. Absent in older results: flaps hang from face 0", "type": "integer", "minimum": -1 },
+          "flat": { "type": "array", "items": { "$ref": "#/definitions/vec2" }, "minItems": 3 },
+          "folded": { "type": "array", "items": { "$ref": "#/definitions/vec3" }, "minItems": 3 },
           "rotation": { "$ref": "#/definitions/mat3" },
           "offset": { "$ref": "#/definitions/vec3" },
           "sides": {
             "description": "Side k runs from corner k to corner k+1",
-            "type": "array", "minItems": 3, "maxItems": 3,
+            "type": "array", "minItems": 3,
             "items": {
               "type": "object",
               "required": ["kind", "partnerFace", "partnerSide"],
@@ -70,12 +72,12 @@
               "properties": {
                 "kind": { "type": "string", "enum": ["hinge", "seam"] },
                 "partnerFace": { "type": "integer", "minimum": 0 },
-                "partnerSide": { "type": "integer", "minimum": 0, "maximum": 2 }
+                "partnerSide": { "type": "integer", "minimum": 0 }
               }
             }
           },
           "hinge": {
-            "description": "Flaps only: fold = rotate about the line a->b by t * foldAngle, t in [0, 1]",
+            "description": "Non-root faces: the side shared with the parent. Fold = rotate about the line a->b by t * foldAngle, t in [0, 1], then apply the parent's pose",
             "oneOf": [
               { "type": "null" },
               {
@@ -83,7 +85,7 @@
                 "required": ["side", "a", "b", "foldAngle"],
                 "additionalProperties": false,
                 "properties": {
-                  "side": { "type": "integer", "minimum": 0, "maximum": 2 },
+                  "side": { "type": "integer", "minimum": 0 },
                   "a": { "$ref": "#/definitions/vec2" },
                   "b": { "$ref": "#/definitions/vec2" },
                   "foldAngle": { "type": "number" }

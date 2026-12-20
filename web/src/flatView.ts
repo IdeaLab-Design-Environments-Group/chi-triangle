@@ -1,16 +1,13 @@
 import { BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, IDLE_COLOR, MAGNET, MASK, NET_COLOR, SEAM, TILE } from './colors';
-import { bodyOutline, cableSizes, insetTriangle, magnetOffset, padOutline, stadium } from './geometry';
+import { bodyOutline, cableSizes, insetPolygon, magnetOffset, padOutline, stadium } from './geometry';
 import { el } from './svg';
 import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
 
 export interface Layers {
-  field: boolean;
-  lanes: boolean;
-  freeHoles: boolean;
   pogoCandidates: boolean;
 }
 
-export const DEFAULT_LAYERS: Layers = { field: false, lanes: false, freeHoles: false, pogoCandidates: false };
+export const DEFAULT_LAYERS: Layers = { pogoCandidates: false };
 
 const TILE_GAP = 0.8;
 const CR2032_RADIUS = 10;  // 20 mm coin cell
@@ -32,12 +29,12 @@ function bounds(faces: readonly Face[]): { x: number; y: number; w: number; h: n
 function drawFaces(g: Element, faces: readonly Face[]): void {
   for (const f of faces) {
     el('polygon', { points: pointsAttr(f.flat), fill: CLOTH }, g);
-    el('polygon', { points: pointsAttr(insetTriangle([f.flat[0], f.flat[1], f.flat[2]], TILE_GAP)), fill: TILE }, g);
+    el('polygon', { points: pointsAttr(insetPolygon(f.flat, TILE_GAP)), fill: TILE }, g);
   }
   for (const f of faces) {
     f.sides.forEach((side, k) => {
       const a = f.flat[k]!;
-      const b = f.flat[(k + 1) % 3]!;
+      const b = f.flat[(k + 1) % f.flat.length]!;
       const hinge = side.kind === 'hinge';
       el('line', {
         x1: a[0], y1: a[1], x2: b[0], y2: b[1],
@@ -48,27 +45,10 @@ function drawFaces(g: Element, faces: readonly Face[]): void {
   }
 }
 
-function drawField(g: Element, r: RouteResult): void {
-  const h = 1.4;
-  for (const s of r.field) {
-    for (const d of s.dirs) {
-      el('line', {
-        x1: s.pos[0] - d[0] * h, y1: s.pos[1] - d[1] * h, x2: s.pos[0] + d[0] * h, y2: s.pos[1] + d[1] * h,
-        stroke: '#7f8a99', 'stroke-width': 0.25,
-      }, g);
-    }
-  }
-}
 
-function drawLanes(g: Element, r: RouteResult): void {
-  for (const l of r.lanes) {
-    el('polyline', { points: pointsAttr(l.points), fill: 'none', stroke: '#9fb3c8', 'stroke-width': 0.2 }, g);
-  }
-}
 
-function drawHoles(g: Element, r: RouteResult, layers: Layers): void {
+function drawHoles(g: Element, r: RouteResult): void {
   for (const h of r.holes) {
-    if (!h.through && !layers.freeHoles) continue;
     el('circle', {
       cx: h.pos[0], cy: h.pos[1], r: cableSizes(r.params).holeRadius,
       fill: h.through ? '#30343a' : 'none', stroke: h.through ? 'none' : IDLE_COLOR, 'stroke-width': 0.15,
@@ -149,10 +129,8 @@ export function renderFlat(root: HTMLElement, r: RouteResult, layers: Layers): v
   // flat-net y grows upward, SVG downward
   const g = el('g', { transform: `translate(0 ${2 * b.y + b.h}) scale(1 -1)` }, svg);
   drawFaces(g, r.faces);
-  if (layers.field) drawField(g, r);
-  if (layers.lanes) drawLanes(g, r);
   drawWires(g, r);
-  drawHoles(g, r, layers);
+  drawHoles(g, r);
   drawConnectors(g, r, layers);
   drawParts(g, r);
   root.appendChild(svg);

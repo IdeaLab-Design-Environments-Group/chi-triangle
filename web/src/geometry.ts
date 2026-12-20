@@ -1,24 +1,37 @@
 import type { Face, Segment, Vec2, Vec3 } from './types';
 
-export type Tri = readonly [Vec2, Vec2, Vec2];
-
 const SNAP = 1e-3;
 
-// Shrinking about the incentre moves every edge inward by the same distance.
-export function insetTriangle(tri: Tri, gap: number): Tri {
-  const [a, b, c] = tri;
-  const la = Math.hypot(b[0] - c[0], b[1] - c[1]);
-  const lb = Math.hypot(c[0] - a[0], c[1] - a[1]);
-  const lc = Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const perimeter = la + lb + lc;
-  const centre: Vec2 = [
-    (la * a[0] + lb * b[0] + lc * c[0]) / perimeter,
-    (la * a[1] + lb * b[1] + lc * c[1]) / perimeter,
-  ];
-  const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
-  const scale = Math.max(0, 1 - gap / ((2 * area) / perimeter));
-  const shrink = (p: Vec2): Vec2 => [centre[0] + (p[0] - centre[0]) * scale, centre[1] + (p[1] - centre[1]) * scale];
-  return [shrink(a), shrink(b), shrink(c)];
+// Moves every edge of a convex polygon inward by gap; corners land where neighbouring edges meet.
+export function insetPolygon(poly: readonly Vec2[], gap: number): Vec2[] {
+  const n = poly.length;
+  const area = poly.reduce((sum, a, i) => {
+    const b = poly[(i + 1) % n]!;
+    return sum + a[0] * b[1] - b[0] * a[1];
+  }, 0);
+  const inward = area >= 0 ? 1 : -1;
+  // each edge as a unit normal pointing in and its offset along it
+  const edges = poly.map((a, i) => {
+    const b = poly[(i + 1) % n]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const nx = (-(b[1] - a[1]) / len) * inward;
+    const ny = ((b[0] - a[0]) / len) * inward;
+    return { nx, ny, d: nx * a[0] + ny * a[1] + gap };
+  });
+  return poly.map((p, i) => {
+    const e1 = edges[(i + n - 1) % n]!;
+    const e2 = edges[i]!;
+    const det = e1.nx * e2.ny - e1.ny * e2.nx;
+    if (Math.abs(det) < 1e-12) return [p[0] + e2.nx * gap, p[1] + e2.ny * gap];
+    return [(e1.d * e2.ny - e2.d * e1.ny) / det, (e1.nx * e2.d - e2.nx * e1.d) / det];
+  });
+}
+
+// Triangle indices of a convex polygon, fanned from corner 0.
+export function fanTriangles(corners: number): number[] {
+  const out: number[] = [];
+  for (let i = 1; i + 1 < corners; i++) out.push(0, i, i + 1);
+  return out;
 }
 
 export interface WireLevels {

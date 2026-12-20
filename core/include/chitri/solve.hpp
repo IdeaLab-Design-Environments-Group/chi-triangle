@@ -19,6 +19,9 @@ struct solution {
 };
 
 // Builds the board, picks cables and connectors in one MILP, rebuilds the graph from them and verifies.
+solution solve(const params& p, net n);
+
+// The tetrahedron of edge params::L.
 solution solve(const params& p);
 
 // Edges of a kind used by a net's route.

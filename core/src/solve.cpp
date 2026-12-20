@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <map>
+#include <utility>
 
 namespace chitri {
 
@@ -21,10 +22,12 @@ std::map<int, int> pins_used(const routing_graph& g, const route_result& r)
 
 }  // namespace
 
-solution solve(const params& p)
+solution solve(const params& p) { return solve(p, make_tet_net(p.L)); }
+
+solution solve(const params& p, net n)
 {
     solution s;
-    s.b = build_board(p);
+    s.b = build_board(p, std::move(n));
     const selection sel = select_cables(s.b, s.b.params);
     s.routes.nets = apply_selection(s.b, sel);
     s.routes.converged = sel.status == milp_status::optimal || sel.status == milp_status::feasible;

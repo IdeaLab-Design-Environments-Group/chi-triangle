@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include <Eigen/Geometry>
 #include <nlohmann/json.hpp>
@@ -15,15 +16,15 @@ using chitri::vec2;
 double dist_to_side(const chitri::face& f, int side, const vec2& p)
 {
     const vec2 a = f.flat[side];
-    const vec2 d = (f.flat[(side + 1) % 3] - a).normalized();
+    const vec2 d = (f.flat[(side + 1) % f.corners()] - a).normalized();
     const vec2 r = p - a;
     return std::abs(d.x() * r.y() - d.y() * r.x());
 }
 
 bool inside(const chitri::face& f, const vec2& p)
 {
-    for (int k = 0; k < 3; ++k) {
-        const vec2 e = f.flat[(k + 1) % 3] - f.flat[k];
+    for (int k = 0; k < f.corners(); ++k) {
+        const vec2 e = f.flat[(k + 1) % f.corners()] - f.flat[k];
         const vec2 r = p - f.flat[k];
         if (e.x() * r.y() - e.y() * r.x() < -1e-9) return false;
     }
@@ -343,14 +344,14 @@ TEST(PogoIntervals, NoAngleBudgetNoInterval)
 }
 
 // t of a pad along side_a of face_a, from its distance along the pad side
-double t_along_side_a(const chitri::tet_net& net, const chitri::joint& j, const chitri::pogo_pair& q,
+double t_along_side_a(const chitri::net& net, const chitri::joint& j, const chitri::pogo_pair& q,
                       const chitri::params& p)
 {
     const bool on_a = q.pad_face == j.face_a;
     const auto& f = net.faces[q.pad_face];
     const int side = on_a ? j.side_a : j.side_b;
     const vec2 a = f.flat[side];
-    const vec2 d = f.flat[(side + 1) % 3] - a;
+    const vec2 d = f.flat[(side + 1) % f.corners()] - a;
     const double t = (q.pad - a).dot(d) / d.squaredNorm();
     return on_a ? t : 1 - t;
 }
@@ -380,6 +381,80 @@ TEST(PogoIntervals, EveryPinLiesInAnInterval)
             }));
         }
     }
+}
+
+TEST(PogoGeometry, TetrahedronKeepsTheParams)
+{
+    const chitri::params p;
+    const auto g = chitri::pogo_geometry(std::acos(1.0 / 3.0), p);
+    EXPECT_EQ(g.standoff, p.pogoStandoff);
+    EXPECT_EQ(g.pad_setback, p.pogoPadSetback);
+    EXPECT_NEAR(g.riser_angle, M_PI - std::acos(1.0 / 3.0), 1e-12);
+}
+
+// Across the joint: the riser stays above the pin tile and its foot no nearer the edge than the pad.
+TEST(PogoGeometry, EveryConvexDihedralGivesARiser)
+{
+    const chitri::params p;
+    for (double deg = 20; deg <= 170; deg += 10) {
+        const double a = deg * M_PI / 180;
+        const auto g = chitri::pogo_geometry(a, p);
+        EXPECT_GT(g.pad_setback * std::sin(a) - g.standoff * std::cos(a), 0) << deg;
+        EXPECT_GE(g.pin_setback, g.pad_setback - 1e-9) << deg;
+        EXPECT_GE(g.standoff, p.pogoStandoff) << deg;
+        EXPECT_GE(g.pad_setback, p.pogoPadSetback) << deg;
+    }
+}
+
+TEST(PogoGeometry, CubeJointRaisesTheStandoffToTheSetback)
+{
+    const chitri::params p;
+    const auto g = chitri::pogo_geometry(M_PI / 2, p);
+    EXPECT_NEAR(g.pad_setback, p.pogoPadSetback, 1e-12);
+    EXPECT_NEAR(g.standoff, std::max(p.pogoStandoff, p.pogoPadSetback), 1e-12);
+    EXPECT_NEAR(g.pin_setback, g.standoff, 1e-12);
+}
+
+TEST(PogoGeometry, DihedralOfEveryTetrahedronJoint)
+{
+    const auto net = chitri::make_tet_net(60);
+    for (const auto& j : chitri::net_joints(net))
+        EXPECT_NEAR(chitri::dihedral_angle(net, j), std::acos(1.0 / 3.0), 1e-9);
+}
+
+chitri::net cube() { return chitri::load_obj_net(std::string{CHITRI_TEST_DATA_DIR} + "/cube.obj"); }
+
+TEST(PogoCube, EveryJointClosesHeadOn)
+{
+    const chitri::params p;
+    const auto net = cube();
+    const auto joints = chitri::net_joints(net);
+    ASSERT_EQ(joints.size(), 12u);
+    for (const auto& j : joints) EXPECT_NEAR(chitri::dihedral_angle(net, j), M_PI / 2, 1e-9);
+    const auto set = chitri::pogo_candidates(net, p);
+    for (int s = 0; s < 12; ++s) EXPECT_GE(connectors_on(set, s), 1) << "joint " << s;
+    const auto g = chitri::pogo_geometry(M_PI / 2, p);
+    for (const auto& c : set.connectors) EXPECT_NEAR(c.standoff, g.standoff, 1e-12);
+    for (const auto& q : set.pairs) {
+        EXPECT_LE(q.axis_angle, p.pogoMaxAxisAngle);
+        EXPECT_GT(q.riser, 0.0);
+        EXPECT_NEAR((q.meet - q.base).norm(), g.standoff, 1e-9);
+        const auto& j = joints[q.seam];
+        const int side = q.pad_face == j.face_a ? j.side_a : j.side_b;
+        EXPECT_NEAR(dist_to_side(net.faces[q.pad_face], side, q.pad), g.pad_setback, 1e-9);
+        EXPECT_TRUE(inside(net.faces[q.pin_face], q.pin));
+    }
+    for (std::size_t i = 0; i < set.connectors.size(); ++i)
+        for (std::size_t j = i + 1; j < set.connectors.size(); ++j)
+            EXPECT_FALSE(chitri::pogo_overlap(set.connectors[i], set.connectors[j], p));
+}
+
+TEST(PogoCube, JointsPastTheListTakeTheLastPinCount)
+{
+    chitri::params p;
+    p.pogoPins = {2, 2, 2, 2, 2, 3};
+    const auto set = chitri::pogo_candidates(cube(), p);
+    for (const auto& c : set.connectors) EXPECT_EQ(c.pins, c.seam >= 5 ? 3 : 2) << "joint " << c.seam;
 }
 
 }  // namespace

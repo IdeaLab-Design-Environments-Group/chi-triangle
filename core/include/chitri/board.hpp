@@ -46,7 +46,7 @@ struct hole_site {
 
 struct board {
     chitri::params params;  // as given, with pogoPitch taken from the pin header footprint
-    tet_net net;
+    chitri::net net;
     std::vector<pogo_connector> connectors;
     std::vector<pogo_pair> pogos;
     std::vector<int> pogo_pin_nodes;
@@ -57,11 +57,14 @@ struct board {
     std::vector<terminal_set> terminals;  // PWR then GND, battery pad first in each
 };
 
-// Three LEDs per face at params::ledInset towards each corner, battery at the centre face's centroid,
+// One LED per face corner at params::ledInset towards it, battery at the root face's centroid,
 // each sized and padded from its footprint.
-std::vector<part> place_parts(const tet_net& net, const params& p, const parts_library& lib);
+std::vector<part> place_parts(const net& net, const params& p, const parts_library& lib);
 
 // Net, pogo candidates and parts, with graph nodes for pads and pogo ends.
+board build_board(const params& p, chitri::net net);
+
+// The tetrahedron of edge params::L.
 board build_board(const params& p);
 
 }  // namespace chitri

@@ -25,11 +25,12 @@ export interface FaceSide {
 export interface Face {
   id: number;
   role: 'centre' | 'flap';
-  flat: readonly [Vec2, Vec2, Vec2];
-  folded: readonly [Vec3, Vec3, Vec3];
+  parent?: number;  // absent in older results
+  flat: readonly Vec2[];
+  folded: readonly Vec3[];
   rotation: Mat3;
   offset: Vec3;
-  sides: readonly [FaceSide, FaceSide, FaceSide];
+  sides: readonly FaceSide[];
   hinge: Hinge | null;
 }
 
