@@ -1,0 +1,250 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "chitriangle/result.schema.json",
+  "title": "chitriangle route result",
+  "description": "Output of `route`. Lengths in mm, angles in rad. 2D points are flat-net coordinates; map a face's point to the folded pose with faces[f].rotation * [x, y, 0] + faces[f].offset.",
+  "type": "object",
+  "required": ["version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs", "components", "nets", "verification", "stats"],
+  "additionalProperties": false,
+  "definitions": {
+    "vec2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "mat3": {
+      "description": "Row-major 3x3",
+      "type": "array", "items": { "$ref": "#/definitions/vec3" }, "minItems": 3, "maxItems": 3
+    },
+    "netName": { "type": "string", "enum": ["PWR", "GND"] },
+    "netOrNull": { "oneOf": [{ "$ref": "#/definitions/netName" }, { "type": "null" }] },
+    "side": { "type": "string", "enum": ["top", "bottom"] },
+    "anchor": {
+      "description": "A point on one face",
+      "type": "object",
+      "required": ["face", "pos"],
+      "additionalProperties": false,
+      "properties": {
+        "face": { "type": "integer", "minimum": 0 },
+        "pos": { "$ref": "#/definitions/vec2" }
+      }
+    }
+  },
+  "properties": {
+    "version": { "const": 1 },
+    "params": {
+      "description": "The chitri::params used, every key",
+      "type": "object",
+      "required": ["L", "wField", "wHinge", "wPogo", "wirePitch", "pogoPitch"],
+      "additionalProperties": { "type": "number" }
+    },
+    "faces": {
+      "type": "array",
+      "minItems": 4, "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "flat", "folded", "rotation", "offset", "sides", "hinge"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "role": { "type": "string", "enum": ["centre", "flap"] },
+          "flat": { "type": "array", "items": { "$ref": "#/definitions/vec2" }, "minItems": 3, "maxItems": 3 },
+          "folded": { "type": "array", "items": { "$ref": "#/definitions/vec3" }, "minItems": 3, "maxItems": 3 },
+          "rotation": { "$ref": "#/definitions/mat3" },
+          "offset": { "$ref": "#/definitions/vec3" },
+          "sides": {
+            "description": "Side k runs from corner k to corner k+1",
+            "type": "array", "minItems": 3, "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": ["kind", "partnerFace", "partnerSide"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "type": "string", "enum": ["hinge", "seam"] },
+                "partnerFace": { "type": "integer", "minimum": 0 },
+                "partnerSide": { "type": "integer", "minimum": 0, "maximum": 2 }
+              }
+            }
+          },
+          "hinge": {
+            "description": "Flaps only: fold = rotate about the line a->b by t * foldAngle, t in [0, 1]",
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["side", "a", "b", "foldAngle"],
+                "additionalProperties": false,
+                "properties": {
+                  "side": { "type": "integer", "minimum": 0, "maximum": 2 },
+                  "a": { "$ref": "#/definitions/vec2" },
+                  "b": { "$ref": "#/definitions/vec2" },
+                  "foldAngle": { "type": "number" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "field": {
+      "description": "Cross field samples, one per subdivided triangle. dirs are the two unit directions; the other two are their negatives",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["face", "pos", "dirs"],
+        "additionalProperties": false,
+        "properties": {
+          "face": { "type": "integer", "minimum": 0 },
+          "pos": { "$ref": "#/definitions/vec2" },
+          "dirs": { "type": "array", "items": { "$ref": "#/definitions/vec2" }, "minItems": 2, "maxItems": 2 }
+        }
+      }
+    },
+    "lanes": {
+      "description": "Integer isolines of the integrated field. family 0 or 1 is the field direction the lane follows",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["face", "family", "value", "points"],
+        "additionalProperties": false,
+        "properties": {
+          "face": { "type": "integer", "minimum": 0 },
+          "family": { "type": "integer", "enum": [0, 1] },
+          "value": { "type": "integer" },
+          "points": { "type": "array", "items": { "$ref": "#/definitions/vec2" }, "minItems": 2 }
+        }
+      }
+    },
+    "holes": {
+      "description": "Every hole candidate. net is set when a wire uses it",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "face", "pos", "net"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "face": { "type": "integer", "minimum": 0 },
+          "pos": { "$ref": "#/definitions/vec2" },
+          "net": { "$ref": "#/definitions/netOrNull" }
+        }
+      }
+    },
+    "hingeSlots": {
+      "description": "Where a lane meets a hinge; a wire crosses the hinge here",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "flap", "pos", "net"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "flap": { "type": "integer", "minimum": 1 },
+          "pos": { "$ref": "#/definitions/vec2" },
+          "net": { "$ref": "#/definitions/netOrNull" }
+        }
+      }
+    },
+    "pogoPairs": {
+      "description": "Every accepted pogo candidate. pin and pad meet at pos3d when folded",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "seam", "pin", "pad", "pos3d", "axisAngle", "net"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "seam": { "type": "integer", "minimum": 0 },
+          "pin": { "$ref": "#/definitions/anchor" },
+          "pad": { "$ref": "#/definitions/anchor" },
+          "pos3d": { "$ref": "#/definitions/vec3" },
+          "axisAngle": { "description": "Closing motion angle off the pin axis", "type": "number" },
+          "net": { "$ref": "#/definitions/netOrNull" }
+        }
+      }
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "face", "pos", "pads"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["led", "battery"] },
+          "face": { "type": "integer", "minimum": 0 },
+          "pos": { "$ref": "#/definitions/vec2" },
+          "pads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["net", "pos"],
+              "additionalProperties": false,
+              "properties": {
+                "net": { "$ref": "#/definitions/netName" },
+                "pos": { "$ref": "#/definitions/vec2" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "nets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "length", "segments"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "#/definitions/netName" },
+          "length": { "description": "Sum of run lengths, mm", "type": "number" },
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind", "side", "a", "b"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "type": "string", "enum": ["run", "flip", "hinge", "pogo", "pad"] },
+                "side": { "oneOf": [{ "$ref": "#/definitions/side" }, { "type": "null" }] },
+                "a": { "$ref": "#/definitions/anchor" },
+                "b": { "$ref": "#/definitions/anchor" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": ["ok", "nets", "shorts", "messages"],
+      "additionalProperties": false,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "nets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "terminals", "reached", "connected"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "#/definitions/netName" },
+              "terminals": { "type": "integer" },
+              "reached": { "type": "integer" },
+              "connected": { "type": "boolean" }
+            }
+          }
+        },
+        "shorts": { "type": "array", "items": { "type": "string" } },
+        "messages": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": ["iterations", "fieldMethod", "notes"],
+      "additionalProperties": false,
+      "properties": {
+        "iterations": { "type": "integer" },
+        "fieldMethod": { "type": "string", "enum": ["integrated", "lattice-fallback"] },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

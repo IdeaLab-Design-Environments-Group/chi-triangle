@@ -1,0 +1,53 @@
+#ifndef CHITRI_GRAPH_HPP
+#define CHITRI_GRAPH_HPP
+
+#include <string>
+#include <vector>
+
+#include "chitri/net.hpp"
+#include "chitri/params.hpp"
+
+// Routing graph over holes, hinge slots, pads and pogo ends.
+namespace chitri {
+
+enum class node_kind { hole, hinge_slot, led_pad, battery_pad, pogo_end };
+enum class layer_side { none, top, bottom };
+
+struct node {
+    node_kind kind{node_kind::hole};
+    int face{};
+    layer_side side{layer_side::none};
+    vec2 pos{vec2::Zero()};     // flat coordinates on its face
+    vec3 folded{vec3::Zero()};  // the same point in the folded pose
+    int resource{};             // capacity group: at most one net may use any node of a resource
+    int source_id{-1};          // index into the exported holes, hingeSlots or pogoPairs, else -1
+};
+
+enum class edge_kind { run, flip, hinge, pogo, pad };
+
+struct edge {
+    int a{};
+    int b{};
+    edge_kind kind{edge_kind::run};
+    layer_side side{layer_side::none};  // runs and pad links only
+    double length{};                     // flat length, 0 for flips and hinge crossings
+    double field_angle{};                // angle to the nearest field direction, runs only
+};
+
+struct routing_graph {
+    std::vector<node> nodes;
+    std::vector<edge> edges;
+    int resource_count{};
+};
+
+struct terminal_set {
+    std::string net;
+    std::vector<int> nodes;
+};
+
+// length * (1 + wField sin^2(2 theta)), plus wHinge per hinge crossing and wPogo per pogo edge
+double edge_cost(const edge& e, const params& p);
+
+}  // namespace chitri
+
+#endif  // CHITRI_GRAPH_HPP

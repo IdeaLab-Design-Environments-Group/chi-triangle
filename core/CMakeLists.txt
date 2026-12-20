@@ -1,0 +1,75 @@
+cmake_minimum_required(VERSION 3.20)
+project(chitriangle LANGUAGES CXX)
+
+# Directional v3 headers use C++20.
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+include(FetchContent)
+
+# Header-only deps: SOURCE_SUBDIR points at a missing folder so their own CMake never runs.
+FetchContent_Declare(
+  directional
+  GIT_REPOSITORY https://github.com/avaxman/Directional.git
+  GIT_TAG v3.0.0
+  GIT_SHALLOW TRUE
+  GIT_SUBMODULES ""
+  SOURCE_SUBDIR no-cmake
+)
+FetchContent_Declare(
+  libigl
+  GIT_REPOSITORY https://github.com/libigl/libigl.git
+  GIT_TAG v2.6.0
+  GIT_SHALLOW TRUE
+  SOURCE_SUBDIR no-cmake
+)
+FetchContent_Declare(
+  json
+  URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(directional libigl json)
+
+add_library(geometry_deps INTERFACE)
+# Eigen comes vendored inside Directional, the version it is tested against.
+target_include_directories(geometry_deps SYSTEM INTERFACE
+  ${directional_SOURCE_DIR}/external/eigen
+  ${directional_SOURCE_DIR}/include
+  ${libigl_SOURCE_DIR}/include)
+
+add_library(chitri
+  src/params.cpp
+  src/net.cpp
+  src/graph.cpp
+)
+target_include_directories(chitri PUBLIC include)
+target_link_libraries(chitri PUBLIC geometry_deps nlohmann_json::nlohmann_json)
+target_compile_options(chitri PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(route src/route_main.cpp)
+target_link_libraries(route PRIVATE chitri)
+
+option(CHITRI_BUILD_TESTS "Build the tests" ON)
+if(CHITRI_BUILD_TESTS)
+  FetchContent_Declare(
+    googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+  )
+  FetchContent_MakeAvailable(googletest)
+
+  add_executable(chitri_tests
+    tests/net_test.cpp
+    tests/graph_test.cpp
+  )
+  target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
+
+  enable_testing()
+  include(GoogleTest)
+  gtest_discover_tests(chitri_tests)
+endif()
