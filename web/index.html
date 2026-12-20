@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>chitriangle</title>
+  </head>
+  <body>
+    <aside id="controls">
+      <h1>chitriangle</h1>
+      <div id="badge"></div>
+      <div id="params"></div>
+      <div id="status"></div>
+      <div id="legend"></div>
+    </aside>
+    <main>
+      <section id="flat"></section>
+      <section id="folded">
+        <label id="fold-ctl">fold <input id="fold" type="range" min="0" max="1" step="0.01" value="1" /><span id="fold-val">1.00</span></label>
+        <div id="canvas"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

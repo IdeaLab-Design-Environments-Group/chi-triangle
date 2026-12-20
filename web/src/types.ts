@@ -1,0 +1,130 @@
+export type Vec2 = readonly [number, number];
+export type Vec3 = readonly [number, number, number];
+export type Mat3 = readonly [Vec3, Vec3, Vec3];
+export type NetName = 'PWR' | 'GND';
+export type Side = 'top' | 'bottom';
+
+export interface Anchor {
+  face: number;
+  pos: Vec2;
+}
+
+export interface Hinge {
+  side: number;
+  a: Vec2;
+  b: Vec2;
+  foldAngle: number;
+}
+
+export interface FaceSide {
+  kind: 'hinge' | 'seam';
+  partnerFace: number;
+  partnerSide: number;
+}
+
+export interface Face {
+  id: number;
+  role: 'centre' | 'flap';
+  flat: readonly [Vec2, Vec2, Vec2];
+  folded: readonly [Vec3, Vec3, Vec3];
+  rotation: Mat3;
+  offset: Vec3;
+  sides: readonly [FaceSide, FaceSide, FaceSide];
+  hinge: Hinge | null;
+}
+
+export interface FieldSample {
+  face: number;
+  pos: Vec2;
+  dirs: readonly [Vec2, Vec2];
+}
+
+export interface Lane {
+  face: number;
+  family: 0 | 1;
+  value: number;
+  points: readonly Vec2[];
+}
+
+export interface Hole {
+  id: number;
+  face: number;
+  pos: Vec2;
+  net: NetName | null;
+}
+
+export interface HingeSlot {
+  id: number;
+  flap: number;
+  pos: Vec2;
+  net: NetName | null;
+}
+
+export interface PogoPair {
+  id: number;
+  seam: number;
+  pin: Anchor;
+  pad: Anchor;
+  pos3d: Vec3;
+  axisAngle: number;
+  net: NetName | null;
+}
+
+export interface Component {
+  id: string;
+  kind: 'led' | 'battery';
+  face: number;
+  pos: Vec2;
+  pads: readonly { net: NetName; pos: Vec2 }[];
+}
+
+export interface Segment {
+  kind: 'run' | 'flip' | 'hinge' | 'pogo' | 'pad';
+  side: Side | null;
+  a: Anchor;
+  b: Anchor;
+}
+
+export interface Net {
+  name: NetName;
+  length: number;
+  segments: readonly Segment[];
+}
+
+export interface NetVerification {
+  name: NetName;
+  terminals: number;
+  reached: number;
+  connected: boolean;
+}
+
+export interface Verification {
+  ok: boolean;
+  nets: readonly NetVerification[];
+  shorts: readonly string[];
+  messages: readonly string[];
+}
+
+export interface RouteResult {
+  version: 1;
+  params: Record<string, number>;
+  faces: readonly Face[];
+  field: readonly FieldSample[];
+  lanes: readonly Lane[];
+  holes: readonly Hole[];
+  hingeSlots: readonly HingeSlot[];
+  pogoPairs: readonly PogoPair[];
+  components: readonly Component[];
+  nets: readonly Net[];
+  verification: Verification;
+  stats: { iterations: number; fieldMethod: string; notes: readonly string[] };
+}
+
+export interface RouteParams {
+  L: number;
+  wField: number;
+  wHinge: number;
+  wPogo: number;
+  wirePitch: number;
+  pogoPitch: number;
+}

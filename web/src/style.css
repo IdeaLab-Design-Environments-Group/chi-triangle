@@ -1,0 +1,17 @@
+body { margin: 0; display: flex; height: 100vh; font: 13px system-ui, sans-serif; color: #222; }
+#controls { width: 260px; padding: 12px; overflow-y: auto; border-right: 1px solid #ddd; box-sizing: border-box; }
+h1 { font-size: 16px; margin: 0 0 8px; }
+main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-width: 0; }
+#flat, #folded { position: relative; min-width: 0; min-height: 0; }
+#flat svg { width: 100%; height: 100%; }
+#canvas { position: absolute; inset: 0; }
+#fold-ctl { position: absolute; z-index: 1; top: 8px; left: 8px; background: #fffc; padding: 4px 8px; }
+#params label { display: grid; grid-template-columns: 70px 1fr 40px; gap: 6px; align-items: center; margin: 4px 0; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; color: #fff; font-weight: 600; margin-bottom: 4px; }
+.badge.ok { background: #2a8a4a; }
+.badge.bad { background: #c0392b; }
+.msg { color: #777; font-size: 12px; }
+#status { margin: 8px 0; white-space: pre-wrap; }
+#status.error { color: #c0392b; font-family: monospace; font-size: 12px; }
+#legend { margin-top: 12px; }
+.legend-row { display: flex; gap: 8px; align-items: center; margin: 2px 0; }
