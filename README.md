@@ -1,6 +1,6 @@
 # chitriangle
 
-Prototype of field-priced wire and pogo routing on a tetrahedron net. The net is one large triangle split into a centre face and three flaps, with three hinges and three seams. The circuit is 12 LEDs (3 per face) and a battery on the centre face, wired as two nets, PWR and GND. The fabrication model is rigid tiles on tulle, with insulated cables threaded through holes and magnetic pogo connectors across the seams. A cable is real wire (AWG), not a stitch: it lies on one side of the tiles and goes through a hole only to change side. Only the folded state has to be connected; nothing checks or constrains the flat state.
+Prototype of field-priced wire and pogo routing on a tetrahedron net. The net is one large triangle split into a centre face and three flaps, with three hinges and three seams. The circuit is 12 LEDs (3 per face) and a battery on the centre face, wired as two nets, PWR and GND. The fabrication model is rigid tiles on tulle, with insulated cables threaded through holes and magnetic pogo connectors across the seams. A cable is real 22 AWG hookup wire, not a stitch: it lies on one side of the tiles and goes through a hole only to change side. Only the folded state has to be connected; nothing checks or constrains the flat state.
 
 - `core/`: C++ geometry and routing, plus the `route` CLI.
 - `web/`: TypeScript viewer (Vite, SVG flat view, three.js folded view).
@@ -39,17 +39,34 @@ npm run server   # :8787; CHITRI_ROUTE overrides the binary path
 npm run dev      # Vite, proxies /api to the server
 ```
 
-Without the server the page loads `web/public/sample-result.json`, which is real `route` output at `wPogo` = 0.
+Without the server the page loads `web/public/sample-result.json`, which is real `route` output at default params.
+
+## Part sizes
+
+Physical sizes come from real parts, not free parameters. `route` reads them at run time from `footprints/fab/`, copied from the FabLab KiCad library (CC BY 4.0, see `footprints/fab/LICENSE`) and parsed with the reader from the chitos repo (`core/third_party/kicad`).
+
+| Part | Source | Sizes used |
+|---|---|---|
+| LED | `LED_1206` | pads 1.4 × 1.7 mm, 3.4 mm apart; courtyard 5.2 × 2.2 mm |
+| Battery | `Battery-Holder_Coin-Cell_CR2032_Linx_BAT-HLD-001` | + tab 11.45 mm off centre, − pad Ø 17.8 mm under the cell; courtyard 25.73 × 16.04 mm |
+| Pogo pin pitch | `PinHeader_01x02…05_P2.54mm_Horizontal_SMD` | 2.54 mm, checked equal across all four headers |
+| Cable | UL1007 22 AWG 7/30, Southwire nominal OD | Ø 1.57 mm; hole Ø 1.77 mm (`holeClearance` 0.2); lane pitch 3.07 mm (`holeWeb` 1.3) |
+
+- `wirePitch`, `holeDiameter` and `pogoPitch` are no longer inputs. `route` writes the values it used into `params` in the result.
+- `cableAwg` accepts only 22.
+- No hole is placed under a part's courtyard.
+- `L` is a choice of 50, 60, 80, 100 or 120 mm in the UI. Below 50 mm the CR2032 holder does not fit on the centre face. Every choice verifies at default params.
+- Not from a part: the LED body height (0.9 mm) and holder height (1.0 mm) in the 3D view, `holeClearance`, `holeWeb`, and the pogo housing sizes below. The CR2032 cell is drawn at its standard 20 × 3.2 mm.
 
 ## Results at default params (L = 60 mm, 2-pin connectors)
 
-| wPogo | verified | PathFinder iterations | connectors used | pogo edges (PWR/GND) | hinge crossings (PWR/GND) | throughs (PWR/GND) |
-|------:|:--------:|:---------------------:|:---------------:|:--------------------:|:-------------------------:|:------------------:|
-| 0.1   | yes      | 2                     | 2               | 2 / 2                | 6 / 6                     | 3 / 3              |
-| 20    | yes      | 2                     | 0               | 0 / 0                | 6 / 6                     | 0 / 0              |
-| 1000  | yes      | 2                     | 0               | 0 / 0                | 6 / 6                     | 0 / 0              |
+| wPogo | verified | PathFinder iterations | connectors used | pogo edges (PWR/GND) | hinge crossings (PWR/GND) | throughs (PWR/GND) | wire |
+|------:|:--------:|:---------------------:|:---------------:|:--------------------:|:-------------------------:|:------------------:|-----:|
+| 0.1   | yes      | 1                     | 2               | 1 / 2                | 2 / 1                     | 2 / 4              | 566 mm |
+| 20    | yes      | 1                     | 0               | 0 / 0                | 3 / 3                     | 0 / 0              | 565 mm |
+| 1000  | yes      | 1                     | 0               | 0 / 0                | 3 / 3                     | 0 / 0              | 565 mm |
 
-Each face gets about 210 holes and all four faces integrate without the fallback. Each pass through a hole costs `wThrough` (default 8 mm-equivalent). Pads sit on top and pogo pins underneath, so cables stay on top and go through only to reach a pogo pin: 0 to 6 holes per solve. A full `route` run takes 0.1 to 0.5 s.
+Each face gets about 85 holes at the 22 AWG pitch, and all four faces integrate without the fallback. `wHinge` defaults to 30. Reaching a pogo pin underneath costs a pair of holes on each side of a seam, so at lower `wHinge` the router crosses hinges even when `wPogo` is near 0. Each pass through a hole costs `wThrough` (default 8 mm-equivalent). Pads sit on top and pogo pins underneath, so cables stay on top and go through only to reach a pogo pin: 0 to 6 holes per solve. A full `route` run takes 0.1 to 0.5 s.
 
 ## Deviations from the brief
 
@@ -63,13 +80,13 @@ Each face gets about 210 holes and all four faces integrate without the fallback
   - Housings are standard magnetic connectors with 2 to 5 pins per seam (`pogoPins`, set in the UI), one size per seam, with a magnet at each end. Every pin is its own routing resource, so one connector can carry both nets.
   - Housings slide along the seam in 0.25 mm steps. They may not come within `pogoConnectorGap` of another housing on the same tile, and holes under any housing or riser are removed.
   - **Fewer housings.** Opening a housing no net uses yet costs `wConnector` (default 10), so the second net takes a spare pin in a housing the first net already opened. After routing, `solve` drops the least-used housing and re-routes, keeping the drop only if the result still verifies and crosses the same seams. At low `wPogo` that leaves one housing per seam carrying both nets.
-  - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`, `pogoStandoff`). No datasheet has been chosen yet.
+  - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`, `pogoStandoff`). The fab library has no magnetic pogo connector, so only the 2.54 mm pin pitch comes from a footprint.
 - **Lanes are contoured directly.** Lanes are integer level sets of the `integrate()` corner functions, contoured per triangle; `branched_isolines` is not used. Holes are the points where both functions are integers. The lattice fallback (aligned to the mean field direction) is implemented and tested, but it is not triggered at default params. `stats.fieldMethod` reports which one ran.
 - **A cable runs straight between anchors and bends only where it is locked.** Anchors are pads, holes, hinge slots and pogo ends; every pair on one face and side is joined by a straight run of up to `maxRun` (default `L`). A run that ends at a hole goes through it, so each bend away from a pad, hinge or pin is a hole the cable is threaded through. The `sin²(2θ)` field term makes off-lane runs cost more; its default `wField` is 0.5, since a taut cable takes the short way and a strong field adds about 35% wire.
 - **Cables, not running stitches.** Wires are real cables threaded by hand, not stitches, so there is no `maxStitch`: a cable stays on top and goes through a hole only to bend or to reach the underside. Pads are reached on top, and pogo pins and pads only from underneath, since both sit on the inner side. The verifier checks both rules.
-- **Hinge slots are one resource with a top and a bottom crossing.** Slot nodes link to holes on their own side within 1.5 × `wirePitch`. Pogo pins and pads take a wire on either side of their tile.
+- **Hinge slots are one resource with a top and a bottom crossing.** Slot nodes link to holes on their own side within 1.5 × the lane pitch. Pogo pins and pads take a wire on either side of their tile.
 - **`holePaths`** gives each net's tree as chains between pads and branch points, with each chain's hole ids in the order the cable passes them. A net is a tree, not a single path.
-- **Hinge slot positions** are the lane ends from both faces of a hinge, merged at least 0.8 × wirePitch apart and kept 2 mm from the hinge ends.
-- **Parts.** LEDs sit `ledInset` of the way from each face's centroid towards each corner, and the battery sits at the centre face's centroid. Each part is oriented along the local field. Pads link to holes on the top side only.
+- **Hinge slot positions** are the lane ends from both faces of a hinge, merged at least 0.8 × the lane pitch apart and kept 2 mm from the hinge ends.
+- **Parts.** LEDs sit `ledInset` of the way from each face's centroid towards each corner, and the battery sits at the centre face's centroid. Each part is oriented along the local field, with its footprint's pads placed and sized from the fab library. Pads are reached on the top side only. The holder's − pad lies under the cell, so its cable ends at the pad centre, under the cell.
 - **Router node cost** is charged on entering a node: `(edge_cost + history) × (1 + presentFactor × other nets on that resource)`.
-- **Viewer.** The viewer lifts wires ±0.25 mm off the faces in 3D so that top and bottom are visible. The browser rendering itself has not been checked visually.
+- **Viewer.** Cables are drawn as tubes at the cable OD, lying on the top of the tile or under the tulle. Holes are drawn at the hole diameter.

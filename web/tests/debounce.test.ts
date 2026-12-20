@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { debounce, emptySeams, paramsFromResult } from '../src/paramsPanel';
+import { debounce, emptySeams, L_CHOICES, paramsFromResult } from '../src/paramsPanel';
 
 describe('debounce', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -19,8 +19,8 @@ describe('debounce', () => {
 });
 
 describe('paramsFromResult', () => {
-  it('picks the six tunable keys and fills defaults', () => {
-    expect(paramsFromResult({ L: 80, wirePitch: 3 })).toMatchObject({ L: 80, wirePitch: 3, wHinge: 5, wConnector: 10 });
+  it('picks the tunable keys and fills defaults', () => {
+    expect(paramsFromResult({ L: 80, wirePitch: 3 })).toMatchObject({ L: 80, wHinge: 30, wConnector: 10 });
     expect(paramsFromResult({ wConnector: 12 }).wConnector).toBe(12);
   });
 });
@@ -37,5 +37,18 @@ describe('emptySeams', () => {
     const c = (seam: number) => ({ seam }) as never;
     expect(emptySeams([c(0), c(2), c(0)], 3)).toEqual([1]);
     expect(emptySeams([], 3)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('sizes from parts', () => {
+  it('sends no sizes the footprints and cable decide', () => {
+    const p = paramsFromResult({ wirePitch: 3, pogoPitch: 2, holeDiameter: 1 });
+    expect(p).not.toHaveProperty('wirePitch');
+    expect(p).not.toHaveProperty('pogoPitch');
+  });
+
+  it('offers only edge lengths the coin-cell holder fits in', () => {
+    expect(L_CHOICES[0]).toBeGreaterThanOrEqual(50);
+    expect(L_CHOICES).toContain(60);
   });
 });

@@ -44,7 +44,7 @@ double expected_holes(const face& f, const params& p)
     const double inradius = 2 * area / ((f.flat[1] - f.flat[0]).norm() + (f.flat[2] - f.flat[1]).norm() +
                                         (f.flat[0] - f.flat[2]).norm());
     const double scale = std::max(0.0, (inradius - p.holeEdgeClearance) / inradius);
-    return area * scale * scale / (p.wirePitch * p.wirePitch);
+    return area * scale * scale / (p.wire_pitch() * p.wire_pitch());
 }
 
 void add_unique(std::vector<vec2>& pts, const vec2& q, double min_gap)
@@ -99,7 +99,7 @@ corner_values integrate_field(const face_field& field, const params& p)
     const face_mesh& m = field.mesh;
     const double diag = (m.V.colwise().maxCoeff() - m.V.colwise().minCoeff()).norm();
     // with a unit field, integer levels land one pitch apart
-    const Eigen::MatrixXd n_corner = integrate_cross_field(m.V, m.F, field.dirs, p.wirePitch / diag);
+    const Eigen::MatrixXd n_corner = integrate_cross_field(m.V, m.F, field.dirs, p.wire_pitch() / diag);
     if (!n_corner.allFinite() || n_corner.rows() != m.F.rows())
         throw std::runtime_error{"integration gave no usable values"};
 
@@ -137,7 +137,7 @@ face_lanes from_integration(const face& f, const face_field& field, const corner
     std::map<std::pair<int, int>, std::vector<std::pair<vec2, vec2>>> by_level;  // (function, value)
     std::map<std::pair<int, int>, std::array<int, 2>> family_votes;
     std::vector<vec2> crossings;
-    const double merge_gap = merge_fraction * p.wirePitch;
+    const double merge_gap = merge_fraction * p.wire_pitch();
 
     for (int t = 0; t < m.F.rows(); ++t) {
         const std::array<vec2, 3> P{corner(m, t, 0), corner(m, t, 1), corner(m, t, 2)};
@@ -242,11 +242,11 @@ face_lanes build_lattice(const face& f, const face_field& field, const params& p
     const vec2 centre = (f.flat[0] + f.flat[1] + f.flat[2]) / 3;
     double radius = 0;
     for (const vec2& c : f.flat) radius = std::max(radius, (c - centre).norm());
-    const int n = static_cast<int>(std::ceil(radius / p.wirePitch)) + 1;
+    const int n = static_cast<int>(std::ceil(radius / p.wire_pitch())) + 1;
 
     std::vector<vec2> crossings;
     for (int a = -n; a <= n; ++a)
-        for (int b = -n; b <= n; ++b) crossings.push_back(centre + p.wirePitch * (a * u + b * v));
+        for (int b = -n; b <= n; ++b) crossings.push_back(centre + p.wire_pitch() * (a * u + b * v));
     out.holes = clear_of_edges(f, crossings, p.holeEdgeClearance);
 
     for (int family = 0; family < 2; ++family) {
@@ -254,7 +254,7 @@ face_lanes build_lattice(const face& f, const face_field& field, const params& p
         const vec2 across = family == 0 ? v : u;
         for (int k = -n; k <= n; ++k) {
             std::pair<vec2, vec2> chord;
-            if (!clip_line(f, centre + k * p.wirePitch * across, along, chord)) continue;
+            if (!clip_line(f, centre + k * p.wire_pitch() * across, along, chord)) continue;
             out.lanes.push_back({f.id, family, k, {chord.first, chord.second}});
             for (int s = 0; s < 3; ++s) {
                 if (f.sides[s].kind != side_kind::hinge) continue;

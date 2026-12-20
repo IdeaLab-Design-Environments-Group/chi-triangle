@@ -14,14 +14,14 @@ struct params {
 
     // routing weights
     double wField{0.5};   // misalignment penalty factor on run length
-    double wHinge{5.0};   // mm-equivalent cost per hinge crossing
+    double wHinge{30.0};  // mm-equivalent cost per hinge crossing
     double wPogo{20.0};   // mm-equivalent cost per pogo edge
     double wThrough{8.0};  // mm-equivalent cost per pass through a hole
     double wConnector{10.0};  // mm-equivalent cost per connector housing put to use
 
     // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
     std::array<int, 3> pogoPins{2, 2, 2};  // pins per connector on each seam, 2 to 5
-    double pogoPitch{2.54};
+    double pogoPitch{2.54};                // set from the pin header footprint when the board is built
     double pogoHousingEnd{4.0};            // pin row end to housing end, holds the magnet
     double pogoHousingWidth{5.0};
     double pogoMagnetDiameter{3.0};
@@ -34,14 +34,19 @@ struct params {
     // field and lanes
     int subdivisions{4};            // midpoint subdivision rounds per face for the field mesh
     double hingeAlignWeight{1.0};   // soft alignment weight for faces touching a hinge
-    double wirePitch{2.5};          // lane spacing, and the shortest cable run between two holes
     double maxRun{60.0};            // longest straight cable run between two anchors
-    double holeDiameter{1.0};
     double holeEdgeClearance{1.5};  // min distance from hole centre to tile edge
 
+    // cable: hole size and lane spacing follow from it
+    int cableAwg{22};               // only 22 is accepted
+    double cableDiameter{1.57};     // UL1007 22 AWG 7/30, Southwire nominal OD
+    double holeClearance{0.2};      // hole diameter over cable diameter
+    double holeWeb{1.3};            // material left between neighbouring holes
+
+    double hole_diameter() const;
+    double wire_pitch() const;      // lane spacing, and the shortest cable run between two holes
+
     // parts
-    double ledPadPitch{2.5};        // anode to cathode
-    double batteryPadPitch{10.0};
     double ledInset{0.5};           // LED sits this fraction of the way from centroid to a corner
 
     // PathFinder

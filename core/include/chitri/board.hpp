@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "chitri/field.hpp"
+#include "chitri/footprint.hpp"
 #include "chitri/graph.hpp"
 #include "chitri/lanes.hpp"
 #include "chitri/net.hpp"
@@ -20,6 +21,8 @@ inline const std::string gnd_net{"GND"};
 struct part_pad {
     std::string net;
     vec2 pos{vec2::Zero()};
+    vec2 size{vec2::Zero()};  // along the part axis, across it
+    bool round{};
 };
 
 enum class part_kind { led, battery };
@@ -29,6 +32,9 @@ struct part {
     part_kind kind{part_kind::led};
     int face{};
     vec2 pos{vec2::Zero()};
+    std::string footprint;
+    vec2 axis{vec2::UnitX()};   // footprint x direction on the face
+    vec2 body{vec2::Zero()};    // courtyard size along and across the axis
     std::vector<part_pad> pads;
     std::vector<int> pad_nodes;  // graph node per pad
 };
@@ -51,6 +57,7 @@ struct hinge_slot {
 };
 
 struct board {
+    chitri::params params;  // as given, with pogoPitch taken from the pin header footprint
     tet_net net;
     std::vector<face_field> fields;
     std::vector<face_lanes> lanes;
@@ -65,8 +72,10 @@ struct board {
     std::vector<terminal_set> terminals;  // PWR then GND, battery pad first in each
 };
 
-// Three LEDs per face at params::ledInset towards each corner, battery at the centre face's centroid.
-std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>& fields, const params& p);
+// Three LEDs per face at params::ledInset towards each corner, battery at the centre face's centroid,
+// each sized and padded from its footprint.
+std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>& fields, const params& p,
+                              const parts_library& lib);
 
 // Steps 1 to 5: net, pogo candidates, field, lanes and holes, routing graph.
 board build_board(const params& p);

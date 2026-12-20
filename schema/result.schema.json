@@ -43,7 +43,7 @@
     "params": {
       "description": "The chitri::params used, every key",
       "type": "object",
-      "required": ["L", "wField", "wHinge", "wPogo", "wirePitch", "pogoPitch", "pogoPins"],
+      "required": ["L", "wField", "wHinge", "wPogo", "wirePitch", "pogoPitch", "pogoPins", "cableAwg", "cableDiameter", "holeDiameter"],
       "additionalProperties": { "oneOf": [{ "type": "number" }, { "type": "array", "items": { "type": "integer" } }] }
     },
     "faces": {
@@ -203,22 +203,27 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "kind", "face", "pos", "pads"],
+        "required": ["id", "kind", "face", "pos", "footprint", "axis", "body", "pads"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string" },
           "kind": { "type": "string", "enum": ["led", "battery"] },
           "face": { "type": "integer", "minimum": 0 },
           "pos": { "$ref": "#/definitions/vec2" },
+          "footprint": { "description": "fab library footprint name", "type": "string" },
+          "axis": { "$ref": "#/definitions/vec2" },
+          "body": { "description": "courtyard size along and across axis, mm", "$ref": "#/definitions/vec2" },
           "pads": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["net", "pos"],
+              "required": ["net", "pos", "size", "round"],
               "additionalProperties": false,
               "properties": {
                 "net": { "$ref": "#/definitions/netName" },
-                "pos": { "$ref": "#/definitions/vec2" }
+                "pos": { "$ref": "#/definitions/vec2" },
+                "size": { "$ref": "#/definitions/vec2" },
+                "round": { "description": "circle pad, diameter size[0]", "type": "boolean" }
               }
             }
           }

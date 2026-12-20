@@ -176,3 +176,39 @@ export function toLocal(face: Face, p: Vec3): Vec3 {
 export function heightAbove(face: Face, p: Vec3): number {
   return toLocal(face, p)[2];
 }
+
+interface Placed {
+  pos: Vec2;
+  axis: Vec2;  // footprint x on the face
+  body: Vec2;  // size along and across the axis
+}
+
+// Footprint frame to face: x along the axis, y across it.
+function fromPart(c: Placed, x: number, y: number): Vec2 {
+  const [ax, ay] = c.axis;
+  return [c.pos[0] + ax * x - ay * y, c.pos[1] + ay * x + ax * y];
+}
+
+export function partOutline(c: Placed): Vec2[] {
+  const [w, h] = [c.body[0] / 2, c.body[1] / 2];
+  return [fromPart(c, -w, -h), fromPart(c, w, -h), fromPart(c, w, h), fromPart(c, -w, h)];
+}
+
+// Pad rectangle at its own position, turned with the part.
+export function padOutline(c: Placed, pad: { pos: Vec2; size: Vec2 }): Vec2[] {
+  const [w, h] = [pad.size[0] / 2, pad.size[1] / 2];
+  const at = (x: number, y: number): Vec2 => {
+    const p = fromPart({ ...c, pos: [0, 0] }, x, y);
+    return [pad.pos[0] + p[0], pad.pos[1] + p[1]];
+  };
+  return [at(-w, -h), at(w, -h), at(w, h), at(-w, h)];
+}
+
+// UL1007 22 AWG, for results written before the solver exported sizes.
+const FALLBACK_CABLE = 1.57;
+const FALLBACK_HOLE = 1.77;
+
+export function cableSizes(params: Record<string, unknown>): { wireRadius: number; holeRadius: number } {
+  const d = (k: string, fallback: number): number => (typeof params[k] === 'number' ? (params[k] as number) : fallback);
+  return { wireRadius: d('cableDiameter', FALLBACK_CABLE) / 2, holeRadius: d('holeDiameter', FALLBACK_HOLE) / 2 };
+}

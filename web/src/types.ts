@@ -101,7 +101,10 @@ export interface Component {
   kind: 'led' | 'battery';
   face: number;
   pos: Vec2;
-  pads: readonly { net: NetName; pos: Vec2 }[];
+  footprint: string;
+  axis: Vec2;  // footprint x direction on the face
+  body: Vec2;  // courtyard size along and across the axis
+  pads: readonly { net: NetName; pos: Vec2; size: Vec2; round: boolean }[];
 }
 
 export interface Segment {
@@ -154,8 +157,6 @@ export interface RouteParams {
   wHinge: number;
   wPogo: number;
   wConnector: number;
-  wirePitch: number;
-  pogoPitch: number;
   pogoPins: SeamPins;
 }
 

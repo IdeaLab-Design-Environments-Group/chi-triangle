@@ -8,7 +8,7 @@
 #include "chitri/net.hpp"
 #include "chitri/params.hpp"
 
-// Lanes: integer isolines of the integrated cross field, spaced params::wirePitch.
+// Lanes: integer isolines of the integrated cross field, spaced params::wire_pitch().
 namespace chitri {
 
 struct lane {
@@ -34,7 +34,7 @@ struct face_lanes {
 // gives far too few crossings.
 face_lanes build_lanes(const face& f, const face_field& field, const params& p);
 
-// Square lattice at params::wirePitch aligned to the face's mean field direction.
+// Square lattice at params::wire_pitch() aligned to the face's mean field direction.
 face_lanes build_lattice(const face& f, const face_field& field, const params& p);
 
 // Distance from p to the nearest side of the face.

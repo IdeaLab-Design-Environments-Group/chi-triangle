@@ -5,6 +5,7 @@
 #include <set>
 
 #include "chitri/board.hpp"
+#include "chitri/footprint.hpp"
 
 namespace {
 
@@ -46,6 +47,52 @@ TEST_F(BoardTest, PlacesTwelveLedsAndOneBattery)
     EXPECT_EQ(leds, 12);
     EXPECT_EQ(batteries, 1);
     for (int n : per_face) EXPECT_EQ(n, 3);
+}
+
+// Part sizes come from the fab footprints, rotated with the part.
+TEST_F(BoardTest, PartsTakeTheirPadsFromFootprints)
+{
+    const auto lib = chitri::load_parts_library(chitri::default_footprint_dir());
+    for (const auto& p : b().parts) {
+        const auto& fp = p.kind == chitri::part_kind::led ? lib.led : lib.battery;
+        EXPECT_EQ(p.footprint, fp.name);
+        EXPECT_NEAR(p.body.x(), fp.courtyard.x(), 1e-9);
+        EXPECT_NEAR(p.body.y(), fp.courtyard.y(), 1e-9);
+        EXPECT_NEAR(p.axis.norm(), 1, 1e-9);
+        const auto& pwr = p.pads[0].net == chitri::pwr_net ? p.pads[0] : p.pads[1];
+        const auto& gnd = p.pads[0].net == chitri::pwr_net ? p.pads[1] : p.pads[0];
+        if (p.kind == chitri::part_kind::led) {
+            EXPECT_NEAR((pwr.pos - gnd.pos).norm(), 3.4, 1e-9);
+            EXPECT_NEAR(pwr.size.x(), 1.4, 1e-9);
+        } else {
+            // + on a holder tab, - on the pad under the cell
+            EXPECT_NEAR((pwr.pos - p.pos).norm(), 11.45, 1e-9);
+            EXPECT_NEAR((gnd.pos - p.pos).norm(), 0, 1e-9);
+            EXPECT_TRUE(gnd.round);
+        }
+    }
+}
+
+TEST_F(BoardTest, NoHoleUnderAPart)
+{
+    const chitri::params p;
+    for (const auto& pt : b().parts) {
+        const chitri::vec2 across(-pt.axis.y(), pt.axis.x());
+        for (const auto& h : b().holes) {
+            if (h.face != pt.face) continue;
+            const chitri::vec2 d = h.pos - pt.pos;
+            const bool inside = std::abs(d.dot(pt.axis)) < pt.body.x() / 2 + p.hole_diameter() / 2 &&
+                                std::abs(d.dot(across)) < pt.body.y() / 2 + p.hole_diameter() / 2;
+            EXPECT_FALSE(inside) << pt.id;
+        }
+    }
+}
+
+TEST(Board, PogoPitchComesFromThePinHeader)
+{
+    chitri::params p;
+    p.pogoPitch = 1.0;
+    EXPECT_NEAR(chitri::build_board(p).params.pogoPitch, 2.54, 1e-12);
 }
 
 TEST_F(BoardTest, TerminalsCoverEveryPadBatteryFirst)
@@ -124,7 +171,7 @@ TEST_F(BoardTest, EveryHingeHasSpacedSlots)
         ASSERT_GE(pos.size(), 3u) << "flap " << flap;
         for (std::size_t i = 0; i < pos.size(); ++i)
             for (std::size_t j = i + 1; j < pos.size(); ++j)
-                EXPECT_GE((pos[i] - pos[j]).norm(), 0.8 * p.wirePitch - 1e-9);
+                EXPECT_GE((pos[i] - pos[j]).norm(), 0.8 * p.wire_pitch() - 1e-9);
     }
     const auto& g = b().graph;
     for (const auto& s : b().slots) {
@@ -170,7 +217,7 @@ TEST_F(BoardTest, NoHoleUnderAConnectorHousing)
     ASSERT_FALSE(b().connectors.empty());
     for (const auto& h : b().holes)
         for (const auto& c : b().connectors)
-            EXPECT_FALSE(chitri::pogo_covers(c, h.face, h.pos, p.holeDiameter / 2, p));
+            EXPECT_FALSE(chitri::pogo_covers(c, h.face, h.pos, p.hole_diameter() / 2, p));
 }
 
 TEST_F(BoardTest, EveryTerminalReachableIgnoringCapacity)

@@ -51,6 +51,12 @@ add_library(chitri
 )
 target_include_directories(chitri PUBLIC include)
 target_link_libraries(chitri PUBLIC geometry_deps nlohmann_json::nlohmann_json)
+
+# KiCad footprint reader from chitos; part sizes come from the fab library copied into footprints/
+add_library(kicad STATIC third_party/kicad/kicad.cpp)
+target_include_directories(kicad PUBLIC third_party/kicad)
+target_link_libraries(chitri PRIVATE kicad)
+target_compile_definitions(chitri PRIVATE CHITRI_FOOTPRINT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../footprints/fab")
 target_compile_options(chitri PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(route src/route_main.cpp)
@@ -70,6 +76,8 @@ if(CHITRI_BUILD_TESTS)
     tests/graph_test.cpp
     tests/router_test.cpp
     tests/verify_test.cpp
+    tests/params_test.cpp
+    tests/footprint_test.cpp
   )
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
 
@@ -79,7 +87,7 @@ if(CHITRI_BUILD_TESTS)
 endif()
 
 # pogo, field, lanes and graph construction
-target_sources(chitri PRIVATE src/pogo.cpp src/field.cpp src/lanes.cpp src/directional_ops.cpp src/board.cpp src/solve.cpp src/export.cpp)
+target_sources(chitri PRIVATE src/pogo.cpp src/field.cpp src/lanes.cpp src/directional_ops.cpp src/board.cpp src/solve.cpp src/export.cpp src/footprint.cpp)
 if(CHITRI_BUILD_TESTS)
   target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/field_test.cpp tests/lanes_test.cpp tests/board_test.cpp tests/solve_test.cpp tests/export_test.cpp)
 endif()

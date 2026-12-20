@@ -1,6 +1,6 @@
 import type { PogoConnector, RouteParams, SeamPins } from './types';
 
-type NumberKey = Exclude<keyof RouteParams, 'pogoPins'>;
+type NumberKey = Exclude<keyof RouteParams, 'pogoPins' | 'L'>;
 
 interface Spec {
   key: NumberKey;
@@ -9,14 +9,14 @@ interface Spec {
   step: number;
 }
 
+// Below 50 mm the CR2032 holder no longer fits on the centre face.
+export const L_CHOICES = [50, 60, 80, 100, 120] as const;
+
 const SPECS: readonly Spec[] = [
-  { key: 'L', min: 30, max: 120, step: 1 },
   { key: 'wField', min: 0, max: 10, step: 0.1 },
-  { key: 'wHinge', min: 0, max: 30, step: 0.5 },
+  { key: 'wHinge', min: 0, max: 60, step: 1 },
   { key: 'wPogo', min: 0, max: 60, step: 1 },
   { key: 'wConnector', min: 0, max: 60, step: 1 },
-  { key: 'wirePitch', min: 1, max: 6, step: 0.1 },
-  { key: 'pogoPitch', min: 1, max: 6, step: 0.01 },
 ];
 
 const PIN_CHOICES = [2, 3, 4, 5] as const;
@@ -42,11 +42,9 @@ export function paramsFromResult(p: Record<string, number | readonly number[]>):
   return {
     L: num(p.L, 60),
     wField: num(p.wField, 0.5),
-    wHinge: num(p.wHinge, 5),
+    wHinge: num(p.wHinge, 30),
     wPogo: num(p.wPogo, 20),
     wConnector: num(p.wConnector, 10),
-    wirePitch: num(p.wirePitch, 2.5),
-    pogoPitch: num(p.pogoPitch, 2.54),
     pogoPins: seamPins(p.pogoPins),
   };
 }
@@ -58,11 +56,19 @@ export function emptySeams(connectors: readonly Pick<PogoConnector, 'seam'>[], s
 
 export class ParamsPanel {
   private readonly inputs = new Map<NumberKey, HTMLInputElement>();
+  private readonly lengthSelect = document.createElement('select');
   private readonly pinSelects: HTMLSelectElement[] = [];
   private readonly notify: () => void;
 
   constructor(root: HTMLElement, pinsRoot: HTMLElement, initial: RouteParams, onChange: (p: RouteParams) => void) {
     this.notify = debounce(() => onChange(this.values()), DEBOUNCE_MS);
+    const lengthLabel = document.createElement('label');
+    const lengthName = document.createElement('span');
+    lengthName.textContent = 'L (mm)';
+    for (const n of L_CHOICES) this.lengthSelect.add(new Option(String(n), String(n), false, n === initial.L));
+    this.lengthSelect.addEventListener('change', () => onChange(this.values()));
+    lengthLabel.append(lengthName, this.lengthSelect);
+    root.appendChild(lengthLabel);
     for (const spec of SPECS) {
       const label = document.createElement('label');
       const name = document.createElement('span');
@@ -100,13 +106,11 @@ export class ParamsPanel {
     const get = (k: NumberKey): number => Number(this.inputs.get(k)?.value);
     const pins = this.pinSelects.map((s) => Number(s.value));
     return {
-      L: get('L'),
+      L: Number(this.lengthSelect.value),
       wField: get('wField'),
       wHinge: get('wHinge'),
       wPogo: get('wPogo'),
       wConnector: get('wConnector'),
-      wirePitch: get('wirePitch'),
-      pogoPitch: get('pogoPitch'),
       pogoPins: [pins[0] ?? 2, pins[1] ?? 2, pins[2] ?? 2],
     };
   }

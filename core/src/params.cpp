@@ -8,6 +8,8 @@ namespace chitri {
 
 namespace {
 
+constexpr int cable_awg = 22;
+
 template <typename Json, typename Params, typename Visit>
 void each_field(Json& j, Params& p, Visit visit)
 {
@@ -29,12 +31,12 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "pogoStandoff", p.pogoStandoff);
     visit(j, "subdivisions", p.subdivisions);
     visit(j, "hingeAlignWeight", p.hingeAlignWeight);
-    visit(j, "wirePitch", p.wirePitch);
     visit(j, "maxRun", p.maxRun);
-    visit(j, "holeDiameter", p.holeDiameter);
+    visit(j, "cableAwg", p.cableAwg);
+    visit(j, "cableDiameter", p.cableDiameter);
+    visit(j, "holeClearance", p.holeClearance);
+    visit(j, "holeWeb", p.holeWeb);
     visit(j, "holeEdgeClearance", p.holeEdgeClearance);
-    visit(j, "ledPadPitch", p.ledPadPitch);
-    visit(j, "batteryPadPitch", p.batteryPadPitch);
     visit(j, "ledInset", p.ledInset);
     visit(j, "maxIterations", p.maxIterations);
     visit(j, "presentFactorStart", p.presentFactorStart);
@@ -48,6 +50,9 @@ void to_json(nlohmann::json& j, const params& p)
 {
     j = nlohmann::json::object();
     each_field(j, p, [](nlohmann::json& out, const char* key, const auto& v) { out[key] = v; });
+    // derived, written for the viewer; never read back
+    j["holeDiameter"] = p.hole_diameter();
+    j["wirePitch"] = p.wire_pitch();
 }
 
 void from_json(const nlohmann::json& j, params& p)
@@ -57,6 +62,10 @@ void from_json(const nlohmann::json& j, params& p)
     });
     for (const int n : p.pogoPins)
         if (n < 2 || n > 5) throw std::invalid_argument("pogoPins must be 2 to 5 per seam");
+    if (p.cableAwg != cable_awg) throw std::invalid_argument("cableAwg must be 22");
 }
+
+double params::hole_diameter() const { return cableDiameter + holeClearance; }
+double params::wire_pitch() const { return hole_diameter() + holeWeb; }
 
 }  // namespace chitri

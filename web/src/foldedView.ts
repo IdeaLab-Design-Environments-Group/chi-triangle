@@ -3,18 +3,17 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
 import { facePose } from './fold';
-import { easeToward, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, wireChains } from './geometry';
+import { cableSizes, easeToward, hingeArc, insetTriangle, magnetOffset, padOutline, partOutline, roundCorners, stadium, wireChains } from './geometry';
 import type { Face, Housing, PogoConnector, RouteResult, Segment, Vec2, Vec3 } from './types';
 
 const TILE_THICK = 1.5;
 const TILE_GAP = 0.8;
-const WIRE_RADIUS = 0.4;  // insulated wire, just under the 1.0 mm hole
 const WIRE_BEND = 0.8;    // bend radius where a wire turns or drops through a hole
 const LIFT = 0.04;  // keeps coplanar layers from z-fighting
-const HOLE_RADIUS = 0.5;
-const LED_SIZE: readonly [number, number, number] = [3.2, 1.8, 0.9];
-const BATTERY_RADIUS = 6;
-const BATTERY_HEIGHT = 2.2;
+const LED_HEIGHT = 0.9;      // not in the footprint
+const HOLDER_HEIGHT = 1.0;   // not in the footprint
+const CR2032_RADIUS = 10;    // 20 x 3.2 mm coin cell
+const CR2032_HEIGHT = 3.2;
 const POGO_RADIUS = 0.35;
 const MALE_HEIGHT = 2.0;
 const FEMALE_HEIGHT = 1.2;
@@ -50,14 +49,14 @@ function prism(tri: readonly Vec2[], z0: number, z1: number, material: THREE.Mat
 }
 
 // One wire as a round tube with rounded bends and a ball on each end to close it.
-function tube(path: readonly Vec3[], mat: THREE.Material): THREE.Group {
+function tube(path: readonly Vec3[], mat: THREE.Material, radius: number): THREE.Group {
   const g = new THREE.Group();
   const pts = roundCorners(path, WIRE_BEND, 6).map((p) => new THREE.Vector3(p[0], p[1], p[2]));
   const curve = new THREE.CurvePath<THREE.Vector3>();
   for (let i = 1; i < pts.length; i++) curve.add(new THREE.LineCurve3(pts[i - 1]!, pts[i]!));
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 2), WIRE_RADIUS, 10, false), mat));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 2), radius, 10, false), mat));
   for (const end of [pts[0]!, pts[pts.length - 1]!]) {
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(WIRE_RADIUS, 10, 8), mat);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 8), mat);
     ball.position.copy(end);
     g.add(ball);
   }
@@ -86,6 +85,8 @@ export class FoldedView {
   private fold = 0;
   private target = 1;
   private framed = false;
+  private wireRadius = cableSizes({}).wireRadius;
+  private holeRadius = cableSizes({}).holeRadius;
   private readonly materials = {
     // see-through so stitches on the far side and under the tulle stay visible
     tile: seeThrough(standard(TILE, 0.6), TILE_OPACITY),
@@ -139,6 +140,7 @@ export class FoldedView {
 
   setResult(r: RouteResult): void {
     this.result = r;
+    ({ wireRadius: this.wireRadius, holeRadius: this.holeRadius } = cableSizes(r.params));
     this.rebuild();
     if (!this.framed) this.frame(r);
   }
@@ -199,7 +201,7 @@ export class FoldedView {
       this.hingeCables.remove(o);
       o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     }
-    const levels = { top: TILE_THICK + WIRE_RADIUS, bottom: -WIRE_RADIUS };
+    const levels = { top: TILE_THICK + this.wireRadius, bottom: -this.wireRadius };
     const place = (a: Segment['a']): [Vec3, Vec3] => {
       const m = poseMatrix(r.faces[a.face]!, this.fold);
       const p = new THREE.Vector3(a.pos[0], a.pos[1], 0).applyMatrix4(m);
@@ -213,7 +215,7 @@ export class FoldedView {
         const [ha, na] = place(s.a);
         const [hb, nb] = place(s.b);
         const level = s.side === 'bottom' ? levels.bottom : levels.top;
-        this.hingeCables.add(tube(hingeArc(ha, na, hb, nb, level, 8), mat));
+        this.hingeCables.add(tube(hingeArc(ha, na, hb, nb, level, 8), mat, this.wireRadius));
       }
     }
   }
@@ -254,17 +256,17 @@ export class FoldedView {
   }
 
   private addWires(r: RouteResult): void {
-    const levels = { top: TILE_THICK + WIRE_RADIUS, bottom: -WIRE_RADIUS };
+    const levels = { top: TILE_THICK + this.wireRadius, bottom: -this.wireRadius };
     for (const net of r.nets) {
       const mat = net.name === 'PWR' ? this.materials.pwr : this.materials.gnd;
       r.faces.forEach((_, face) => {
-        for (const chain of wireChains(net.segments, face, levels)) this.faceGroups[face]!.add(tube(chain, mat));
+        for (const chain of wireChains(net.segments, face, levels)) this.faceGroups[face]!.add(tube(chain, mat, this.wireRadius));
       });
     }
   }
 
   private addHoles(r: RouteResult): void {
-    const geo = new THREE.CircleGeometry(HOLE_RADIUS, 16);
+    const geo = new THREE.CircleGeometry(this.holeRadius, 16);
     for (const h of r.holes) {
       if (!h.through) continue;
       const m = new THREE.Mesh(geo, this.materials.hole);
@@ -273,28 +275,29 @@ export class FoldedView {
     }
   }
 
+  // Bodies and pads at their footprint sizes; the cell sits on its holder.
   private addParts(r: RouteResult): void {
+    const top = TILE_THICK + 2 * LIFT;
     for (const c of r.components) {
       const g = this.faceGroups[c.face]!;
-      if (c.kind === 'battery') {
-        const geo = new THREE.CylinderGeometry(BATTERY_RADIUS, BATTERY_RADIUS, BATTERY_HEIGHT, 48);
+      const battery = c.kind === 'battery';
+      const height = battery ? HOLDER_HEIGHT : LED_HEIGHT;
+      g.add(prism(partOutline(c), top, top + height, battery ? this.materials.housingFemale : this.materials.copper));
+      if (battery) {
+        const geo = new THREE.CylinderGeometry(CR2032_RADIUS, CR2032_RADIUS, CR2032_HEIGHT, 48);
         geo.rotateX(Math.PI / 2);
-        const m = new THREE.Mesh(geo, this.materials.battery);
-        m.position.set(c.pos[0], c.pos[1], TILE_THICK + BATTERY_HEIGHT / 2 + 2 * LIFT);
-        g.add(m);
-        continue;
+        const cell = new THREE.Mesh(geo, this.materials.battery);
+        cell.position.set(c.pos[0], c.pos[1], top + height + CR2032_HEIGHT / 2);
+        g.add(cell);
       }
-      const [p, q] = c.pads;
-      const angle = p && q ? Math.atan2(p.pos[1] - q.pos[1], p.pos[0] - q.pos[0]) : 0;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(...LED_SIZE), this.materials.copper);
-      body.position.set(c.pos[0], c.pos[1], TILE_THICK + LED_SIZE[2] / 2 + 2 * LIFT);
-      body.rotation.z = angle;
-      g.add(body);
       for (const pad of c.pads) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), this.materials.mask);
-        m.position.set(pad.pos[0], pad.pos[1], TILE_THICK + 2 * LIFT);
-        m.rotation.z = angle;
-        g.add(m);
+        if (!pad.round) {
+          g.add(prism(padOutline(c, pad), top - LIFT, top, this.materials.mask));
+          continue;
+        }
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(pad.size[0] / 2, 48), this.materials.mask);
+        disc.position.set(pad.pos[0], pad.pos[1], top);
+        g.add(disc);
       }
     }
   }
@@ -343,9 +346,9 @@ export class FoldedView {
         const net = c.pinNets[k] ?? null;
         if (net !== null) {
           // the cable meets the pin tile's underside, then runs down the riser into the housing
-          const depth = Math.max(2 * WIRE_RADIUS, q.riser - MALE_HEIGHT);
+          const depth = Math.max(2 * this.wireRadius, q.riser - MALE_HEIGHT);
           this.faceGroups[c.male.face]!.add(
-            tube([[q.pin.pos[0], q.pin.pos[1], -WIRE_RADIUS], [q.pin.pos[0], q.pin.pos[1], -depth]], net === 'PWR' ? this.materials.pwr : this.materials.gnd),
+            tube([[q.pin.pos[0], q.pin.pos[1], -this.wireRadius], [q.pin.pos[0], q.pin.pos[1], -depth]], net === 'PWR' ? this.materials.pwr : this.materials.gnd, this.wireRadius),
           );
         }
         const pad = new THREE.Mesh(new THREE.CircleGeometry(POGO_RADIUS * 2, 16), net === null ? this.materials.gold : net === 'PWR' ? this.materials.pwr : this.materials.gnd);

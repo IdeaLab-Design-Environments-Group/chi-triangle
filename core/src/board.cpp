@@ -49,7 +49,20 @@ public:
     bool under_connector(int face, const vec2& pos) const
     {
         return std::any_of(b_.connectors.begin(), b_.connectors.end(), [&](const pogo_connector& c) {
-            return pogo_covers(c, face, pos, p_.holeDiameter / 2, p_);
+            return pogo_covers(c, face, pos, p_.hole_diameter() / 2, p_);
+        });
+    }
+
+    // A hole under a part's courtyard would sit beneath the part.
+    bool under_part(int face, const vec2& pos) const
+    {
+        const double margin = p_.hole_diameter() / 2;
+        return std::any_of(b_.parts.begin(), b_.parts.end(), [&](const part& pt) {
+            if (pt.face != face) return false;
+            const vec2 d = pos - pt.pos;
+            const vec2 across(-pt.axis.y(), pt.axis.x());
+            return std::abs(d.dot(pt.axis)) < pt.body.x() / 2 + margin &&
+                   std::abs(d.dot(across)) < pt.body.y() / 2 + margin;
         });
     }
 
@@ -57,7 +70,7 @@ public:
     {
         for (const face_lanes& fl : b_.lanes)
             for (const vec2& pos : fl.holes) {
-                if (under_connector(fl.face, pos)) continue;
+                if (under_connector(fl.face, pos) || under_part(fl.face, pos)) continue;
                 const int id = static_cast<int>(b_.holes.size());
                 const int r = new_resource();
                 hole_site h;
@@ -92,7 +105,7 @@ public:
             double last = -1e300;
             for (const double t : ts) {
                 if (t < slot_end_margin || t > len - slot_end_margin) continue;
-                if (t - last < slot_gap_pitches * p_.wirePitch) continue;
+                if (t - last < slot_gap_pitches * p_.wire_pitch()) continue;
                 last = t;
                 const vec2 pos = a + dir * (t / len);
                 const int id = static_cast<int>(b_.slots.size());
@@ -173,20 +186,37 @@ private:
     const params& p_;
 };
 
-part make_part(std::string id, part_kind kind, int face, const vec2& pos, const vec2& axis, double pitch)
+// Footprint pads mapped onto the face, footprint x along `axis`. LEDs: 1 cathode, 2 anode.
+// Coin-cell holder: 1 the + tab, 2 the - pad under the cell.
+part make_part(std::string id, part_kind kind, int face, const vec2& pos, const vec2& axis, const footprint_info& fp)
 {
     part pt;
     pt.id = std::move(id);
     pt.kind = kind;
     pt.face = face;
     pt.pos = pos;
-    pt.pads = {{pwr_net, pos + axis * (pitch / 2)}, {gnd_net, pos - axis * (pitch / 2)}};
+    pt.footprint = fp.name;
+    pt.axis = axis.normalized();
+    pt.body = fp.courtyard;
+    const vec2 across(-pt.axis.y(), pt.axis.x());
+    const auto place = [&](const std::string& net, const char* name) {
+        const footprint_pad& pad = fp.pad(name);
+        pt.pads.push_back({net, pos + pt.axis * pad.pos.x() + across * pad.pos.y(), pad.size, pad.round});
+    };
+    if (kind == part_kind::led) {
+        place(pwr_net, "2");
+        place(gnd_net, "1");
+    } else {
+        place(pwr_net, "1");
+        place(gnd_net, "2");
+    }
     return pt;
 }
 
 }  // namespace
 
-std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>& fields, const params& p)
+std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>& fields, const params& p,
+                              const parts_library& lib)
 {
     std::vector<part> parts;
     for (const face& f : net.faces) {
@@ -194,29 +224,32 @@ std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>&
         for (int k = 0; k < 3; ++k) {
             const vec2 pos = c + p.ledInset * (f.flat[k] - c);
             parts.push_back(make_part("D" + std::to_string(f.id) + std::to_string(k), part_kind::led, f.id, pos,
-                                      field_u(fields[f.id], pos), p.ledPadPitch));
+                                      field_u(fields[f.id], pos), lib.led));
         }
     }
     const face& centre = net.faces[0];
     parts.push_back(make_part("BT1", part_kind::battery, 0, centroid(centre),
-                              field_u(fields[0], centroid(centre)), p.batteryPadPitch));
+                              field_u(fields[0], centroid(centre)), lib.battery));
     return parts;
 }
 
 board build_board(const params& p)
 {
     board b;
+    const parts_library lib = load_parts_library(default_footprint_dir());
+    b.params = p;
+    b.params.pogoPitch = lib.connector_pitch;
     b.net = make_tet_net(p.L);
-    pogo_set pogo = pogo_candidates(b.net, p);
+    pogo_set pogo = pogo_candidates(b.net, b.params);
     b.connectors = std::move(pogo.connectors);
     b.pogos = std::move(pogo.pairs);
     for (const face& f : b.net.faces) {
         b.fields.push_back(compute_field(f, p));
         b.lanes.push_back(build_lanes(f, b.fields.back(), p));
     }
-    b.parts = place_parts(b.net, b.fields, p);
+    b.parts = place_parts(b.net, b.fields, b.params, lib);
 
-    graph_builder g{b, p};
+    graph_builder g{b, b.params};
     g.add_holes();
     g.add_slots();
     g.add_pogos();

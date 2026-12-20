@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains } from '../src/geometry';
+import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, partOutline, cableSizes } from '../src/geometry';
 import { foldPoint } from '../src/fold';
 import type { Segment, Vec2, Vec3 } from '../src/types';
 import { sample } from './helpers';
@@ -225,5 +225,38 @@ describe('heightAbove', () => {
         expect(heightAbove(f, foldPoint(f, [f.flat[1][0] * 0.5 + f.flat[2][0] * 0.5, f.flat[1][1] * 0.5 + f.flat[2][1] * 0.5], 1, z))).toBeCloseTo(z, 9);
       }
     }
+  });
+});
+
+describe('partOutline', () => {
+  it('is the footprint rectangle turned to the part axis', () => {
+    const c = { pos: [10, 5] as Vec2, axis: [0, 1] as Vec2, body: [4, 2] as Vec2 };
+    const corners = partOutline(c);
+    expect(corners).toHaveLength(4);
+    const xs = corners.map((p) => p[0]);
+    const ys = corners.map((p) => p[1]);
+    expect(Math.min(...xs)).toBeCloseTo(9);
+    expect(Math.max(...xs)).toBeCloseTo(11);
+    expect(Math.min(...ys)).toBeCloseTo(3);
+    expect(Math.max(...ys)).toBeCloseTo(7);
+  });
+
+  it('turns each pad with its part', () => {
+    const c = { pos: [0, 0] as Vec2, axis: [0, 1] as Vec2, body: [4, 2] as Vec2 };
+    const pad = padOutline(c, { pos: [0, 1.7] as Vec2, size: [1.4, 1.7] as Vec2 });
+    const xs = pad.map((p) => p[0]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(1.7);
+  });
+});
+
+describe('cableSizes', () => {
+  it('reads the cable and hole diameters the solver used', () => {
+    expect(cableSizes({ cableDiameter: 1.44, holeDiameter: 1.64 })).toEqual({ wireRadius: 0.72, holeRadius: 0.82 });
+  });
+
+  it('falls back when an old result has no sizes', () => {
+    const s = cableSizes({});
+    expect(s.wireRadius).toBeGreaterThan(0);
+    expect(s.holeRadius).toBeGreaterThan(s.wireRadius);
   });
 });

@@ -46,10 +46,10 @@ TEST_P(LanesOnEveryFace, HolesSitAboutOnePitchApart)
 {
     const auto& f = net.faces[GetParam()];
     const auto lanes = chitri::build_lanes(f, chitri::compute_field(f, p), p);
-    EXPECT_NEAR(nearest_spacing_median(lanes.holes), p.wirePitch, 0.15 * p.wirePitch);
+    EXPECT_NEAR(nearest_spacing_median(lanes.holes), p.wire_pitch(), 0.15 * p.wire_pitch());
     for (std::size_t i = 0; i < lanes.holes.size(); ++i)
         for (std::size_t j = i + 1; j < lanes.holes.size(); ++j)
-            EXPECT_GT((lanes.holes[i] - lanes.holes[j]).norm(), 0.4 * p.wirePitch);
+            EXPECT_GT((lanes.holes[i] - lanes.holes[j]).norm(), 0.4 * p.wire_pitch());
 }
 
 TEST_P(LanesOnEveryFace, HoleCountMatchesAreaOverPitchSquared)
@@ -59,7 +59,7 @@ TEST_P(LanesOnEveryFace, HoleCountMatchesAreaOverPitchSquared)
     // inset triangle: the inradius shrinks by the clearance
     const double inradius = p.L / (2 * std::sqrt(3.0));
     const double scale = (inradius - p.holeEdgeClearance) / inradius;
-    const double expected = tile_area(f) * scale * scale / (p.wirePitch * p.wirePitch);
+    const double expected = tile_area(f) * scale * scale / (p.wire_pitch() * p.wire_pitch());
     EXPECT_NEAR(static_cast<double>(lanes.holes.size()), expected, 0.3 * expected);
 }
 
@@ -117,7 +117,7 @@ TEST(Lanes, LatticeFallbackIsExactAtPitch)
     const auto& f = net.faces[0];
     const auto lattice = chitri::build_lattice(f, chitri::compute_field(f, p), p);
     EXPECT_EQ(lattice.method, chitri::lane_method::lattice_fallback);
-    EXPECT_NEAR(nearest_spacing_median(lattice.holes), p.wirePitch, 1e-9);
+    EXPECT_NEAR(nearest_spacing_median(lattice.holes), p.wire_pitch(), 1e-9);
     for (const auto& h : lattice.holes) EXPECT_GE(chitri::distance_to_edge(f, h), p.holeEdgeClearance - 1e-9);
     EXPECT_FALSE(lattice.hinge_ends.empty());
 }

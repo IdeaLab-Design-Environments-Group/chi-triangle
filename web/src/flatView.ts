@@ -1,5 +1,5 @@
 import { BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, IDLE_COLOR, MAGNET, MASK, NET_COLOR, SEAM, TILE } from './colors';
-import { insetTriangle, magnetOffset, stadium } from './geometry';
+import { cableSizes, insetTriangle, magnetOffset, padOutline, partOutline, stadium } from './geometry';
 import { el } from './svg';
 import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
 
@@ -14,7 +14,7 @@ export interface Layers {
 export const DEFAULT_LAYERS: Layers = { field: false, lanes: false, freeHoles: false, slots: false, pogoCandidates: false };
 
 const TILE_GAP = 0.8;
-const WIRE_WIDTH = 0.6;
+const CR2032_RADIUS = 10;  // 20 mm coin cell
 
 function pointsAttr(pts: readonly Vec2[]): string {
   return pts.map(([x, y]) => `${x},${y}`).join(' ');
@@ -71,7 +71,7 @@ function drawHoles(g: Element, r: RouteResult, layers: Layers): void {
   for (const h of r.holes) {
     if (!h.through && !layers.freeHoles) continue;
     el('circle', {
-      cx: h.pos[0], cy: h.pos[1], r: 0.5,
+      cx: h.pos[0], cy: h.pos[1], r: cableSizes(r.params).holeRadius,
       fill: h.through ? '#30343a' : 'none', stroke: h.through ? 'none' : IDLE_COLOR, 'stroke-width': 0.15,
     }, g);
   }
@@ -114,16 +114,15 @@ function drawConnectors(g: Element, r: RouteResult, layers: Layers): void {
 
 function drawParts(g: Element, r: RouteResult): void {
   for (const c of r.components) {
-    const [x, y] = c.pos;
-    if (c.kind === 'battery') {
-      el('circle', { cx: x, cy: y, r: 6, fill: BATTERY, stroke: '#8a8f98', 'stroke-width': 0.3 }, g);
-    } else {
-      const [p, q] = c.pads;
-      const deg = p && q ? (Math.atan2(p.pos[1] - q.pos[1], p.pos[0] - q.pos[0]) * 180) / Math.PI : 0;
-      el('rect', { x: x - 1.6, y: y - 0.9, width: 3.2, height: 1.8, rx: 0.3, fill: COPPER, transform: `rotate(${deg} ${x} ${y})` }, g);
-    }
+    const battery = c.kind === 'battery';
+    el('polygon', {
+      points: pointsAttr(partOutline(c)), fill: battery ? 'none' : COPPER,
+      stroke: battery ? '#8a8f98' : 'none', 'stroke-width': 0.3,
+    }, g);
+    if (battery) el('circle', { cx: c.pos[0], cy: c.pos[1], r: CR2032_RADIUS, fill: BATTERY, 'fill-opacity': 0.6 }, g);
     for (const pad of c.pads) {
-      el('rect', { x: pad.pos[0] - 0.6, y: pad.pos[1] - 0.6, width: 1.2, height: 1.2, fill: MASK }, g);
+      if (pad.round) el('circle', { cx: pad.pos[0], cy: pad.pos[1], r: pad.size[0] / 2, fill: MASK, 'fill-opacity': 0.5 }, g);
+      else el('polygon', { points: pointsAttr(padOutline(c, pad)), fill: MASK }, g);
     }
   }
 }
@@ -134,7 +133,7 @@ function drawWires(g: Element, r: RouteResult): void {
       if (s.kind !== 'run' && s.kind !== 'pad') continue;
       el('line', {
         x1: s.a.pos[0], y1: s.a.pos[1], x2: s.b.pos[0], y2: s.b.pos[1],
-        stroke: NET_COLOR[net.name], 'stroke-width': WIRE_WIDTH, 'stroke-linecap': 'round',
+        stroke: NET_COLOR[net.name], 'stroke-width': 2 * cableSizes(r.params).wireRadius, 'stroke-linecap': 'round',
         'stroke-dasharray': s.side === 'bottom' ? '1.5 1' : '',
       }, g);
     }

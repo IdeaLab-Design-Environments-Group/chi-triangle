@@ -181,9 +181,10 @@ json stats_json(const solution& s)
 
 }  // namespace
 
-nlohmann::json result_json(const solution& s, const params& p)
+nlohmann::json result_json(const solution& s, const params& /*given*/)
 {
     const board& b = s.b;
+    const params& p = b.params;  // as given, with sizes the footprints decide
     const std::vector<int> used = node_nets(s);
 
     json faces = json::array();
@@ -251,11 +252,15 @@ nlohmann::json result_json(const solution& s, const params& p)
     json parts = json::array();
     for (const part& pt_ : b.parts) {
         json pads = json::array();
-        for (const part_pad& pad : pt_.pads) pads.push_back({{"net", pad.net}, {"pos", pt(pad.pos)}});
+        for (const part_pad& pad : pt_.pads)
+            pads.push_back({{"net", pad.net}, {"pos", pt(pad.pos)}, {"size", pt(pad.size)}, {"round", pad.round}});
         parts.push_back({{"id", pt_.id},
                          {"kind", pt_.kind == part_kind::led ? "led" : "battery"},
                          {"face", pt_.face},
                          {"pos", pt(pt_.pos)},
+                         {"footprint", pt_.footprint},
+                         {"axis", pt(pt_.axis)},
+                         {"body", pt(pt_.body)},
                          {"pads", pads}});
     }
 
