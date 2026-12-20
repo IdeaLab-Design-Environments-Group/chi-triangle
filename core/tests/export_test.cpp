@@ -1,0 +1,96 @@
+#include <gtest/gtest.h>
+
+#include <set>
+#include <string>
+
+#include "chitri/export.hpp"
+
+namespace {
+
+class ExportTest : public ::testing::Test {
+protected:
+    static void SetUpTestSuite()
+    {
+        s_ = new chitri::solution{chitri::solve(chitri::params{})};
+        j_ = new nlohmann::json(chitri::result_json(*s_, chitri::params{}));
+    }
+    static void TearDownTestSuite()
+    {
+        delete j_;
+        delete s_;
+    }
+    static const chitri::solution& s() { return *s_; }
+    static const nlohmann::json& j() { return *j_; }
+
+private:
+    static chitri::solution* s_;
+    static nlohmann::json* j_;
+};
+
+chitri::solution* ExportTest::s_ = nullptr;
+nlohmann::json* ExportTest::j_ = nullptr;
+
+TEST_F(ExportTest, HasEveryTopLevelKey)
+{
+    for (const char* key : {"version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs",
+                            "components", "nets", "verification", "stats"})
+        EXPECT_TRUE(j().contains(key)) << key;
+    EXPECT_EQ(j()["version"], 1);
+    EXPECT_EQ(j()["params"]["L"], 60.0);
+}
+
+TEST_F(ExportTest, FacesCarryPoseAndHinge)
+{
+    ASSERT_EQ(j()["faces"].size(), 4u);
+    EXPECT_TRUE(j()["faces"][0]["hinge"].is_null());
+    for (int f = 1; f < 4; ++f) {
+        const auto& h = j()["faces"][f]["hinge"];
+        ASSERT_TRUE(h.is_object());
+        EXPECT_NEAR(h["foldAngle"].get<double>(), s().b.net.faces[f].fold_angle, 1e-12);
+    }
+    const auto& r = j()["faces"][1]["rotation"];
+    EXPECT_NEAR(r[0][1].get<double>(), s().b.net.faces[1].rotation(0, 1), 1e-12);
+}
+
+TEST_F(ExportTest, CountsMatchTheSolution)
+{
+    EXPECT_EQ(j()["holes"].size(), s().b.holes.size());
+    EXPECT_EQ(j()["hingeSlots"].size(), s().b.slots.size());
+    EXPECT_EQ(j()["pogoPairs"].size(), s().b.pogos.size());
+    EXPECT_EQ(j()["components"].size(), 13u);
+    ASSERT_EQ(j()["nets"].size(), 2u);
+    for (int n = 0; n < 2; ++n) EXPECT_EQ(j()["nets"][n]["segments"].size(), s().routes.nets[n].edges.size());
+}
+
+TEST_F(ExportTest, UsedHolesNamedByNet)
+{
+    std::set<std::string> nets;
+    int used = 0;
+    for (const auto& h : j()["holes"])
+        if (!h["net"].is_null()) {
+            ++used;
+            nets.insert(h["net"].get<std::string>());
+        }
+    EXPECT_GT(used, 0);
+    EXPECT_EQ(nets, (std::set<std::string>{"PWR", "GND"}));
+}
+
+TEST_F(ExportTest, VerificationAndStatsCopied)
+{
+    EXPECT_EQ(j()["verification"]["ok"], s().check.ok);
+    EXPECT_EQ(j()["stats"]["iterations"], s().routes.iterations);
+    EXPECT_EQ(j()["stats"]["fieldMethod"], "integrated");
+}
+
+TEST_F(ExportTest, SegmentSidesOnlyOnRunsAndPads)
+{
+    for (const auto& n : j()["nets"]) {
+        for (const auto& seg : n["segments"]) {
+            const std::string kind = seg["kind"];
+            EXPECT_EQ(seg["side"].is_null(), kind != "run" && kind != "pad") << kind;
+        }
+        EXPECT_GT(n["length"].get<double>(), 0.0);
+    }
+}
+
+}  // namespace

@@ -45,7 +45,14 @@ async function route(body) {
     const params = path.join(dir, 'params.json');
     const out = path.join(dir, 'result.json');
     await writeFile(params, body);
-    await run(['--params', params, '--out', out]);
+    try {
+      await run(['--params', params, '--out', out]);
+    } catch (e) {
+      // route exits 1 for an unverified result but still writes it; the UI shows why
+      const written = await readFile(out, 'utf8').catch(() => null);
+      if (written === null) throw e;
+      return written;
+    }
     return await readFile(out, 'utf8');
   } finally {
     await rm(dir, { recursive: true, force: true });

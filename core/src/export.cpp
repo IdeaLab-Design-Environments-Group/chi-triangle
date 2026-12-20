@@ -1,0 +1,203 @@
+#include "chitri/export.hpp"
+
+#include <string>
+
+namespace chitri {
+
+namespace {
+
+using nlohmann::json;
+
+json pt(const vec2& p) { return json::array({p.x(), p.y()}); }
+json pt(const vec3& p) { return json::array({p.x(), p.y(), p.z()}); }
+json anchor(int face, const vec2& pos) { return {{"face", face}, {"pos", pt(pos)}}; }
+json net_or_null(int net, const std::vector<terminal_set>& t) { return net < 0 ? json(nullptr) : json(t[net].net); }
+
+const char* side_name(layer_side s)
+{
+    return s == layer_side::top ? "top" : "bottom";
+}
+
+const char* kind_name(edge_kind k)
+{
+    switch (k) {
+    case edge_kind::run: return "run";
+    case edge_kind::flip: return "flip";
+    case edge_kind::hinge: return "hinge";
+    case edge_kind::pogo: return "pogo";
+    case edge_kind::pad: return "pad";
+    }
+    return "run";
+}
+
+json face_json(const face& f)
+{
+    json rot = json::array();
+    for (int r = 0; r < 3; ++r) rot.push_back({f.rotation(r, 0), f.rotation(r, 1), f.rotation(r, 2)});
+    json sides = json::array();
+    for (const face_side& s : f.sides)
+        sides.push_back({{"kind", s.kind == side_kind::hinge ? "hinge" : "seam"},
+                         {"partnerFace", s.partner_face},
+                         {"partnerSide", s.partner_side}});
+    json hinge = nullptr;
+    if (f.hinge_side) {
+        const int s = *f.hinge_side;
+        hinge = {{"side", s}, {"a", pt(f.flat[s])}, {"b", pt(f.flat[(s + 1) % 3])}, {"foldAngle", f.fold_angle}};
+    }
+    return {{"id", f.id},
+            {"role", f.role == face_role::centre ? "centre" : "flap"},
+            {"flat", {pt(f.flat[0]), pt(f.flat[1]), pt(f.flat[2])}},
+            {"folded", {pt(f.folded[0]), pt(f.folded[1]), pt(f.folded[2])}},
+            {"rotation", rot},
+            {"offset", pt(f.offset)},
+            {"sides", sides},
+            {"hinge", hinge}};
+}
+
+json field_json(const board& b)
+{
+    json out = json::array();
+    for (const face_field& ff : b.fields)
+        for (int t = 0; t < ff.mesh.F.rows(); ++t) {
+            const vec2 c = (ff.mesh.V.row(ff.mesh.F(t, 0)) + ff.mesh.V.row(ff.mesh.F(t, 1)) +
+                            ff.mesh.V.row(ff.mesh.F(t, 2)))
+                               .head<2>() /
+                           3;
+            out.push_back({{"face", ff.mesh.face},
+                           {"pos", pt(c)},
+                           {"dirs", {pt(vec2{ff.dirs.row(t).segment<2>(0)}), pt(vec2{ff.dirs.row(t).segment<2>(2)})}}});
+        }
+    return out;
+}
+
+json lanes_json(const board& b)
+{
+    json out = json::array();
+    for (const face_lanes& fl : b.lanes)
+        for (const lane& l : fl.lanes) {
+            json pts = json::array();
+            for (const vec2& p : l.points) pts.push_back(pt(p));
+            out.push_back({{"face", l.face}, {"family", l.family}, {"value", l.value}, {"points", pts}});
+        }
+    return out;
+}
+
+// Which net uses each node: -1 if none.
+std::vector<int> node_nets(const solution& s)
+{
+    std::vector<int> out(s.b.graph.nodes.size(), -1);
+    for (int n = 0; n < static_cast<int>(s.routes.nets.size()); ++n)
+        for (const int e : s.routes.nets[n].edges) out[s.b.graph.edges[e].a] = out[s.b.graph.edges[e].b] = n;
+    return out;
+}
+
+json nets_json(const solution& s)
+{
+    const routing_graph& g = s.b.graph;
+    json out = json::array();
+    for (const net_route& r : s.routes.nets) {
+        json segs = json::array();
+        double length = 0;
+        for (const int i : r.edges) {
+            const edge& e = g.edges[i];
+            const node& a = g.nodes[e.a];
+            const node& b = g.nodes[e.b];
+            const bool sided = e.kind == edge_kind::run || e.kind == edge_kind::pad;
+            length += e.length;
+            segs.push_back({{"kind", kind_name(e.kind)},
+                            {"side", sided ? json(side_name(e.side)) : json(nullptr)},
+                            {"a", anchor(a.face, a.pos)},
+                            {"b", anchor(b.face, b.pos)}});
+        }
+        out.push_back({{"name", r.net}, {"length", length}, {"segments", segs}});
+    }
+    return out;
+}
+
+json verification_json(const verification& v)
+{
+    json nets = json::array();
+    for (const net_check& c : v.nets)
+        nets.push_back({{"name", c.net}, {"terminals", c.terminals}, {"reached", c.reached}, {"connected", c.connected}});
+    return {{"ok", v.ok}, {"nets", nets}, {"shorts", v.shorts}, {"messages", v.messages}};
+}
+
+json stats_json(const solution& s)
+{
+    bool fallback = false;
+    json notes = json::array();
+    for (const face_lanes& fl : s.b.lanes)
+        if (fl.method == lane_method::lattice_fallback) {
+            fallback = true;
+            notes.push_back("face " + std::to_string(fl.face) + " used the lattice fallback: " + fl.note);
+        }
+    if (!s.routes.converged)
+        notes.push_back("router did not converge in " + std::to_string(s.routes.iterations) + " iterations");
+    return {{"iterations", s.routes.iterations},
+            {"fieldMethod", fallback ? "lattice-fallback" : "integrated"},
+            {"notes", notes}};
+}
+
+}  // namespace
+
+nlohmann::json result_json(const solution& s, const params& p)
+{
+    const board& b = s.b;
+    const std::vector<int> used = node_nets(s);
+
+    json faces = json::array();
+    for (const face& f : b.net.faces) faces.push_back(face_json(f));
+
+    json holes = json::array();
+    for (std::size_t i = 0; i < b.holes.size(); ++i) {
+        const hole_site& h = b.holes[i];
+        const int net = std::max(used[h.top_node], used[h.bottom_node]);
+        holes.push_back({{"id", i}, {"face", h.face}, {"pos", pt(h.pos)}, {"net", net_or_null(net, b.terminals)}});
+    }
+
+    json slots = json::array();
+    for (std::size_t i = 0; i < b.slots.size(); ++i) {
+        const hinge_slot& sl = b.slots[i];
+        const int net = std::max(used[sl.centre_node], used[sl.flap_node]);
+        slots.push_back({{"id", i}, {"flap", sl.flap}, {"pos", pt(sl.pos)}, {"net", net_or_null(net, b.terminals)}});
+    }
+
+    json pogos = json::array();
+    for (std::size_t i = 0; i < b.pogos.size(); ++i) {
+        const pogo_pair& q = b.pogos[i];
+        const int net = std::max(used[b.pogo_pin_nodes[i]], used[b.pogo_pad_nodes[i]]);
+        pogos.push_back({{"id", i},
+                         {"seam", q.seam},
+                         {"pin", anchor(q.pin_face, q.pin)},
+                         {"pad", anchor(q.pad_face, q.pad)},
+                         {"pos3d", pt(q.meet)},
+                         {"axisAngle", q.axis_angle},
+                         {"net", net_or_null(net, b.terminals)}});
+    }
+
+    json parts = json::array();
+    for (const part& pt_ : b.parts) {
+        json pads = json::array();
+        for (const part_pad& pad : pt_.pads) pads.push_back({{"net", pad.net}, {"pos", pt(pad.pos)}});
+        parts.push_back({{"id", pt_.id},
+                         {"kind", pt_.kind == part_kind::led ? "led" : "battery"},
+                         {"face", pt_.face},
+                         {"pos", pt(pt_.pos)},
+                         {"pads", pads}});
+    }
+
+    return {{"version", 1},
+            {"params", p},
+            {"faces", faces},
+            {"field", field_json(b)},
+            {"lanes", lanes_json(b)},
+            {"holes", holes},
+            {"hingeSlots", slots},
+            {"pogoPairs", pogos},
+            {"components", parts},
+            {"nets", nets_json(s)},
+            {"verification", verification_json(s.check)},
+            {"stats", stats_json(s)}};
+}
+
+}  // namespace chitri
