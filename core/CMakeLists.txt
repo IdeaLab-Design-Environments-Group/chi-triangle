@@ -46,6 +46,8 @@ add_library(chitri
   src/params.cpp
   src/net.cpp
   src/graph.cpp
+  src/router.cpp
+  src/verify.cpp
 )
 target_include_directories(chitri PUBLIC include)
 target_link_libraries(chitri PUBLIC geometry_deps nlohmann_json::nlohmann_json)
@@ -66,6 +68,8 @@ if(CHITRI_BUILD_TESTS)
   add_executable(chitri_tests
     tests/net_test.cpp
     tests/graph_test.cpp
+    tests/router_test.cpp
+    tests/verify_test.cpp
   )
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
 
@@ -75,7 +79,7 @@ if(CHITRI_BUILD_TESTS)
 endif()
 
 # pogo, field, lanes and graph construction
-target_sources(chitri PRIVATE src/pogo.cpp src/field.cpp src/lanes.cpp src/directional_ops.cpp)
+target_sources(chitri PRIVATE src/pogo.cpp src/field.cpp src/lanes.cpp src/directional_ops.cpp src/board.cpp src/solve.cpp)
 if(CHITRI_BUILD_TESTS)
-  target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/field_test.cpp tests/lanes_test.cpp)
+  target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/field_test.cpp tests/lanes_test.cpp tests/board_test.cpp tests/solve_test.cpp)
 endif()

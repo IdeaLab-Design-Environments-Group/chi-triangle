@@ -1,0 +1,162 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <queue>
+#include <set>
+
+#include "chitri/board.hpp"
+
+namespace {
+
+using chitri::edge_kind;
+using chitri::node_kind;
+
+class BoardTest : public ::testing::Test {
+protected:
+    static void SetUpTestSuite() { b_ = new chitri::board{chitri::build_board(chitri::params{})}; }
+    static void TearDownTestSuite()
+    {
+        delete b_;
+        b_ = nullptr;
+    }
+    static const chitri::board& b() { return *b_; }
+
+private:
+    static chitri::board* b_;
+};
+
+chitri::board* BoardTest::b_ = nullptr;
+
+TEST_F(BoardTest, PlacesTwelveLedsAndOneBattery)
+{
+    int leds = 0;
+    int batteries = 0;
+    std::vector<int> per_face(4, 0);
+    for (const auto& p : b().parts) {
+        ASSERT_EQ(p.pads.size(), 2u);
+        EXPECT_NE(p.pads[0].net, p.pads[1].net);
+        if (p.kind == chitri::part_kind::led) {
+            ++leds;
+            ++per_face[p.face];
+        } else {
+            ++batteries;
+            EXPECT_EQ(p.face, 0);
+        }
+    }
+    EXPECT_EQ(leds, 12);
+    EXPECT_EQ(batteries, 1);
+    for (int n : per_face) EXPECT_EQ(n, 3);
+}
+
+TEST_F(BoardTest, TerminalsCoverEveryPadBatteryFirst)
+{
+    ASSERT_EQ(b().terminals.size(), 2u);
+    EXPECT_EQ(b().terminals[0].net, "PWR");
+    EXPECT_EQ(b().terminals[1].net, "GND");
+    for (const auto& t : b().terminals) {
+        EXPECT_EQ(t.nodes.size(), 13u);
+        EXPECT_EQ(b().graph.nodes[t.nodes.front()].kind, node_kind::battery_pad);
+    }
+}
+
+TEST_F(BoardTest, HoleSidesShareResourceAndFlip)
+{
+    const auto& g = b().graph;
+    std::set<std::pair<int, int>> flips;
+    for (const auto& e : g.edges)
+        if (e.kind == edge_kind::flip) flips.insert({std::min(e.a, e.b), std::max(e.a, e.b)});
+    for (const auto& h : b().holes) {
+        EXPECT_EQ(g.nodes[h.top_node].resource, g.nodes[h.bottom_node].resource);
+        EXPECT_EQ(g.nodes[h.top_node].side, chitri::layer_side::top);
+        EXPECT_EQ(g.nodes[h.bottom_node].side, chitri::layer_side::bottom);
+        EXPECT_TRUE(flips.count({std::min(h.top_node, h.bottom_node), std::max(h.top_node, h.bottom_node)}));
+    }
+}
+
+TEST_F(BoardTest, RunsStayOnOneFaceAndSide)
+{
+    const auto& g = b().graph;
+    const chitri::params p;
+    for (const auto& e : g.edges) {
+        if (e.kind != edge_kind::run) continue;
+        EXPECT_EQ(g.nodes[e.a].face, g.nodes[e.b].face);
+        EXPECT_NE(e.side, chitri::layer_side::none);
+        if (g.nodes[e.a].kind == node_kind::hole && g.nodes[e.b].kind == node_kind::hole)
+            EXPECT_LE(e.length, 1.5 * p.wirePitch + 1e-9);
+        EXPECT_GE(e.field_angle, 0);
+        EXPECT_LE(e.field_angle, M_PI / 4 + 1e-9);
+    }
+}
+
+TEST_F(BoardTest, EveryHingeHasSpacedSlots)
+{
+    const chitri::params p;
+    for (int flap = 1; flap < 4; ++flap) {
+        std::vector<chitri::vec2> pos;
+        for (const auto& s : b().slots)
+            if (s.flap == flap) pos.push_back(s.pos);
+        ASSERT_GE(pos.size(), 3u) << "flap " << flap;
+        for (std::size_t i = 0; i < pos.size(); ++i)
+            for (std::size_t j = i + 1; j < pos.size(); ++j)
+                EXPECT_GE((pos[i] - pos[j]).norm(), 0.8 * p.wirePitch - 1e-9);
+    }
+    for (const auto& s : b().slots) {
+        const auto& g = b().graph;
+        EXPECT_EQ(g.nodes[s.centre_node].face, 0);
+        EXPECT_EQ(g.nodes[s.flap_node].face, s.flap);
+        EXPECT_EQ(g.nodes[s.centre_node].resource, g.nodes[s.flap_node].resource);
+    }
+}
+
+TEST_F(BoardTest, PogoEdgesJoinPinAndPad)
+{
+    const auto& g = b().graph;
+    int pogo_edges = 0;
+    for (const auto& e : g.edges)
+        if (e.kind == edge_kind::pogo) {
+            ++pogo_edges;
+            EXPECT_EQ(g.nodes[e.a].resource, g.nodes[e.b].resource);
+            EXPECT_NEAR((g.nodes[e.a].folded - g.nodes[e.b].folded).norm(), 0, 1e-9);
+        }
+    EXPECT_EQ(pogo_edges, static_cast<int>(b().pogos.size()));
+    EXPECT_GT(pogo_edges, 0);
+}
+
+TEST_F(BoardTest, EveryTerminalReachableIgnoringCapacity)
+{
+    const auto& g = b().graph;
+    std::vector<std::vector<int>> adj(g.nodes.size());
+    for (const auto& e : g.edges) {
+        adj[e.a].push_back(e.b);
+        adj[e.b].push_back(e.a);
+    }
+    for (const auto& t : b().terminals) {
+        std::vector<char> seen(g.nodes.size(), 0);
+        std::queue<int> q;
+        q.push(t.nodes.front());
+        seen[t.nodes.front()] = 1;
+        while (!q.empty()) {
+            const int v = q.front();
+            q.pop();
+            for (int w : adj[v])
+                if (!seen[w]) {
+                    seen[w] = 1;
+                    q.push(w);
+                }
+        }
+        for (int v : t.nodes) EXPECT_TRUE(seen[v]) << t.net << " node " << v;
+    }
+}
+
+TEST_F(BoardTest, ResourcesInRangeAndFoldedMatchesFace)
+{
+    const auto& g = b().graph;
+    for (const auto& n : g.nodes) {
+        EXPECT_GE(n.resource, 0);
+        EXPECT_LT(n.resource, g.resource_count);
+        if (n.kind == node_kind::pogo_end) continue;
+        EXPECT_NEAR((b().net.faces[n.face].to_folded(n.pos) - n.folded).norm(), 0, 1e-9);
+    }
+}
+
+}  // namespace
