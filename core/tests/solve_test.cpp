@@ -26,6 +26,13 @@ void expect_verified(const chitri::solution& s)
     EXPECT_EQ(pads, 26);  // 24 LED pads plus 2 battery pads
 }
 
+TEST(Solve, CablesCutAcrossTheInside)
+{
+    const auto s = chitri::solve(chitri::params{});
+    expect_verified(s);
+    EXPECT_GT(total(s, chitri::edge_kind::inside), 0);
+}
+
 TEST(Solve, DefaultParamsVerify)
 {
     const auto s = chitri::solve(chitri::params{});

@@ -251,7 +251,7 @@
               "required": ["kind", "side", "a", "b"],
               "additionalProperties": false,
               "properties": {
-                "kind": { "type": "string", "enum": ["run", "through", "hinge", "pogo", "pad"] },
+                "kind": { "type": "string", "enum": ["run", "through", "hinge", "pogo", "pad", "inside"] },
                 "side": { "oneOf": [{ "$ref": "#/definitions/side" }, { "type": "null" }] },
                 "a": { "$ref": "#/definitions/anchor" },
                 "b": { "$ref": "#/definitions/anchor" }

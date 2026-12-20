@@ -19,6 +19,7 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "wPogo", p.wPogo);
     visit(j, "wThrough", p.wThrough);
     visit(j, "wConnector", p.wConnector);
+    visit(j, "wInside", p.wInside);
     visit(j, "pogoPins", p.pogoPins);
     visit(j, "pogoPitch", p.pogoPitch);
     visit(j, "pogoHousingEnd", p.pogoHousingEnd);

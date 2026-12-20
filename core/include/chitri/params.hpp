@@ -18,6 +18,7 @@ struct params {
     double wPogo{20.0};   // mm-equivalent cost per pogo edge
     double wThrough{8.0};  // mm-equivalent cost per pass through a hole
     double wConnector{10.0};  // mm-equivalent cost per connector housing put to use
+    double wInside{20.0};     // mm-equivalent cost per cable cut across the inside
 
     // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
     std::array<int, 3> pogoPins{2, 2, 2};  // pins per connector on each seam, 2 to 5

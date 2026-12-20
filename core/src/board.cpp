@@ -181,6 +181,19 @@ public:
             }
     }
 
+    // Holes on two faces joined straight across the inside. Both ends are threaded once folded.
+    void add_inside()
+    {
+        for (std::size_t i = 0; i < b_.holes.size(); ++i)
+            for (std::size_t j = i + 1; j < b_.holes.size(); ++j) {
+                const hole_site& a = b_.holes[i];
+                const hole_site& c = b_.holes[j];
+                if (a.face == c.face) continue;
+                const double len = (b_.graph.nodes[a.bottom_node].folded - b_.graph.nodes[c.bottom_node].folded).norm();
+                if (len <= p_.maxRun) add_edge(a.bottom_node, c.bottom_node, edge_kind::inside, layer_side::none, len, 0);
+            }
+    }
+
 private:
     board& b_;
     const params& p_;
@@ -255,6 +268,7 @@ board build_board(const params& p)
     g.add_pogos();
     g.add_parts();
     g.add_runs();
+    g.add_inside();
     return b;
 }
 

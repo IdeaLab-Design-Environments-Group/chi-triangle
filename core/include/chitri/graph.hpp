@@ -23,14 +23,14 @@ struct node {
     int source_id{-1};          // index into the exported holes, hingeSlots or pogoPairs, else -1
 };
 
-enum class edge_kind { run, through, hinge, pogo, pad };
+enum class edge_kind { run, through, hinge, pogo, pad, inside };
 
 struct edge {
     int a{};
     int b{};
     edge_kind kind{edge_kind::run};
     layer_side side{layer_side::none};  // runs and pad links only
-    double length{};                     // flat length, 0 for throughs and hinge crossings
+    double length{};                     // cable length, 0 for throughs and hinge crossings
     double field_angle{};                // angle to the nearest field direction, runs only
     int group{-1};                       // pogo edges: the connector housing they belong to
 };
@@ -46,7 +46,7 @@ struct terminal_set {
     std::vector<int> nodes;
 };
 
-// length * (1 + wField sin^2(2 theta)), plus wHinge per hinge crossing, wPogo per pogo edge and
+// length * (1 + wField sin^2(2 theta)) on a face, length alone across the inside, plus wHinge per hinge crossing, wPogo per pogo edge and
 // wThrough per pass through a hole. The router adds wConnector on opening a housing.
 double edge_cost(const edge& e, const params& p);
 

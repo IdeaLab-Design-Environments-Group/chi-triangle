@@ -60,11 +60,13 @@ Physical sizes come from real parts, not free parameters. `route` reads them at 
 
 ## Results at default params (L = 60 mm, 2-pin connectors)
 
-| wPogo | verified | PathFinder iterations | connectors used | pogo edges (PWR/GND) | hinge crossings (PWR/GND) | throughs (PWR/GND) | wire |
-|------:|:--------:|:---------------------:|:---------------:|:--------------------:|:-------------------------:|:------------------:|-----:|
-| 0.1   | yes      | 1                     | 2               | 1 / 2                | 2 / 1                     | 2 / 4              | 566 mm |
-| 20    | yes      | 1                     | 0               | 0 / 0                | 3 / 3                     | 0 / 0              | 565 mm |
-| 1000  | yes      | 1                     | 0               | 0 / 0                | 3 / 3                     | 0 / 0              | 565 mm |
+| wPogo | verified | PathFinder iterations | connectors used | pogo edges (PWR/GND) | hinge crossings (PWR/GND) | cuts across inside (PWR/GND) | throughs (PWR/GND) | wire |
+|------:|:--------:|:---------------------:|:---------------:|:--------------------:|:-------------------------:|:----------------------------:|:------------------:|-----:|
+| 0.1   | yes      | 1                     | 2               | 1 / 2                | 2 / 1                     | 0 / 0                        | 2 / 4              | 566 mm |
+| 20    | yes      | 1                     | 0               | 0 / 0                | 2 / 3                     | 1 / 0                        | 2 / 0              | 559 mm |
+| 1000  | yes      | 1                     | 0               | 0 / 0                | 2 / 3                     | 1 / 0                        | 2 / 0              | 559 mm |
+
+With `wInside` = 0 the router uses 10 cuts, no hinge crossings and 484 mm of wire.
 
 Each face gets about 85 holes at the 22 AWG pitch, and all four faces integrate without the fallback. `wHinge` defaults to 30. Reaching a pogo pin underneath costs a pair of holes on each side of a seam, so at lower `wHinge` the router crosses hinges even when `wPogo` is near 0. Each pass through a hole costs `wThrough` (default 8 mm-equivalent). Pads sit on top and pogo pins underneath, so cables stay on top and go through only to reach a pogo pin: 0 to 6 holes per solve. A full `route` run takes 0.1 to 0.5 s.
 
@@ -83,6 +85,10 @@ Each face gets about 85 holes at the 22 AWG pitch, and all four faces integrate 
   - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`, `pogoStandoff`). The fab library has no magnetic pogo connector, so only the 2.54 mm pin pitch comes from a footprint.
 - **Lanes are contoured directly.** Lanes are integer level sets of the `integrate()` corner functions, contoured per triangle; `branched_isolines` is not used. Holes are the points where both functions are integers. The lattice fallback (aligned to the mean field direction) is implemented and tested, but it is not triggered at default params. `stats.fieldMethod` reports which one ran.
 - **A cable runs straight between anchors and bends only where it is locked.** Anchors are pads, holes, hinge slots and pogo ends; every pair on one face and side is joined by a straight run of up to `maxRun` (default `L`). A run that ends at a hole goes through it, so each bend away from a pad, hinge or pin is a hole the cable is threaded through. The `sin²(2θ)` field term makes off-lane runs cost more; its default `wField` is 0.5, since a taut cable takes the short way and a strong field adds about 35% wire.
+- **Cuts across the inside.** A cable may go down through a hole, straight across the inside of the folded shape, and up through a hole on another face. Everything else is threaded flat; a cut's two ends are joined through their holes after folding, so its length is the straight distance between the holes when folded.
+  - Threading a cut flat would save nothing: the widest gap during the fold is the flat distance, which equals the route over the hinges. That is why cuts are finished after folding.
+  - Each cut costs its length plus `wInside` (default 20), so cuts are used only where they clearly save. The field does not price cuts. Cuts are not exclusive; holes still are.
+  - Cuts are not checked for collisions with parts or pogo risers inside the shape. The viewer draws them only at full fold.
 - **Cables, not running stitches.** Wires are real cables threaded by hand, not stitches, so there is no `maxStitch`: a cable stays on top and goes through a hole only to bend or to reach the underside. Pads are reached on top, and pogo pins and pads only from underneath, since both sit on the inner side. The verifier checks both rules.
 - **Hinge slots are one resource with a top and a bottom crossing.** Slot nodes link to holes on their own side within 1.5 × the lane pitch. Pogo pins and pads take a wire on either side of their tile.
 - **`holePaths`** gives each net's tree as chains between pads and branch points, with each chain's hole ids in the order the cable passes them. A net is a tree, not a single path.

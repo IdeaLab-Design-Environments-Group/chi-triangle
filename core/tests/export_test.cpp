@@ -125,7 +125,7 @@ TEST_F(ExportTest, SegmentSidesOnRunsPadsAndHinges)
     for (const auto& n : j()["nets"]) {
         for (const auto& seg : n["segments"]) {
             const std::string kind = seg["kind"];
-            EXPECT_EQ(seg["side"].is_null(), kind == "through" || kind == "pogo") << kind;
+            EXPECT_EQ(seg["side"].is_null(), kind == "through" || kind == "pogo" || kind == "inside") << kind;
         }
         EXPECT_GT(n["length"].get<double>(), 0.0);
     }

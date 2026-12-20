@@ -19,6 +19,7 @@ const MALE_HEIGHT = 2.0;
 const FEMALE_HEIGHT = 1.2;
 const MAGNET_PROUD = 0.15;
 const FOLD_EASE = 0.05;
+const FOLDED = 0.995;  // fold fraction at which cuts across the inside are drawn
 const TILE_OPACITY = 0.3;
 const CLOTH_OPACITY = 0.2;
 
@@ -196,6 +197,7 @@ export class FoldedView {
   }
 
   // Cables crossing a hinge belong to neither face, so they are bent to the current fold.
+  // Cuts across the inside are joined once folded, so they appear only at full fold.
   private addHingeCables(r: RouteResult): void {
     for (const o of [...this.hingeCables.children]) {
       this.hingeCables.remove(o);
@@ -211,6 +213,15 @@ export class FoldedView {
     for (const net of r.nets) {
       const mat = net.name === 'PWR' ? this.materials.pwr : this.materials.gnd;
       for (const s of net.segments) {
+        if (s.kind === 'inside') {
+          if (this.fold < FOLDED) continue;
+          const under = (a: Segment['a']): Vec3 => {
+            const [p, n] = place(a);
+            return [p[0] - n[0] * this.wireRadius, p[1] - n[1] * this.wireRadius, p[2] - n[2] * this.wireRadius];
+          };
+          this.hingeCables.add(tube([under(s.a), under(s.b)], mat, this.wireRadius));
+          continue;
+        }
         if (s.kind !== 'hinge') continue;
         const [ha, na] = place(s.a);
         const [hb, nb] = place(s.b);

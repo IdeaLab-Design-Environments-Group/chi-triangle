@@ -95,6 +95,31 @@ TEST(Board, PogoPitchComesFromThePinHeader)
     EXPECT_NEAR(chitri::build_board(p).params.pogoPitch, 2.54, 1e-12);
 }
 
+// Cuts are threaded after folding, so a cut is the straight distance across the folded shape.
+TEST_F(BoardTest, InsideCutsJoinHoleUndersidesOnDifferentFaces)
+{
+    const chitri::params p;
+    const auto& g = b().graph;
+    int cuts = 0;
+    for (const auto& e : g.edges) {
+        if (e.kind != chitri::edge_kind::inside) continue;
+        ++cuts;
+        const auto& a = g.nodes[e.a];
+        const auto& c = g.nodes[e.b];
+        ASSERT_EQ(a.kind, chitri::node_kind::hole);
+        ASSERT_EQ(c.kind, chitri::node_kind::hole);
+        EXPECT_EQ(a.side, chitri::layer_side::bottom);
+        EXPECT_EQ(c.side, chitri::layer_side::bottom);
+        EXPECT_NE(a.face, c.face);
+        EXPECT_LE(e.length, p.maxRun + 1e-9);
+        const auto& fa = b().net.faces[a.face];
+        const auto& fc = b().net.faces[c.face];
+        EXPECT_NEAR(e.length, (fa.to_folded(a.pos) - fc.to_folded(c.pos)).norm(), 1e-9);
+        EXPECT_LT(e.length, (a.pos - c.pos).norm() + 1e-9);  // never longer than flat
+    }
+    EXPECT_GT(cuts, 0);
+}
+
 TEST_F(BoardTest, TerminalsCoverEveryPadBatteryFirst)
 {
     ASSERT_EQ(b().terminals.size(), 2u);

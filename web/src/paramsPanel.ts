@@ -17,6 +17,7 @@ const SPECS: readonly Spec[] = [
   { key: 'wHinge', min: 0, max: 60, step: 1 },
   { key: 'wPogo', min: 0, max: 60, step: 1 },
   { key: 'wConnector', min: 0, max: 60, step: 1 },
+  { key: 'wInside', min: 0, max: 60, step: 1 },
 ];
 
 const PIN_CHOICES = [2, 3, 4, 5] as const;
@@ -45,6 +46,7 @@ export function paramsFromResult(p: Record<string, number | readonly number[]>):
     wHinge: num(p.wHinge, 30),
     wPogo: num(p.wPogo, 20),
     wConnector: num(p.wConnector, 10),
+    wInside: num(p.wInside, 20),
     pogoPins: seamPins(p.pogoPins),
   };
 }
@@ -111,6 +113,7 @@ export class ParamsPanel {
       wHinge: get('wHinge'),
       wPogo: get('wPogo'),
       wConnector: get('wConnector'),
+      wInside: get('wInside'),
       pogoPins: [pins[0] ?? 2, pins[1] ?? 2, pins[2] ?? 2],
     };
   }

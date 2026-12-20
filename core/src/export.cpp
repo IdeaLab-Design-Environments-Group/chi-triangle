@@ -29,6 +29,7 @@ const char* kind_name(edge_kind k)
     case edge_kind::hinge: return "hinge";
     case edge_kind::pogo: return "pogo";
     case edge_kind::pad: return "pad";
+    case edge_kind::inside: return "inside";
     }
     return "run";
 }

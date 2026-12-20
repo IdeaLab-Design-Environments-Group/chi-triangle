@@ -24,6 +24,15 @@ TEST(EdgeCost, DiagonalRunPaysFullFieldPenalty)
     EXPECT_NEAR(chitri::edge_cost(edge{0, 1, edge_kind::run, {}, 3.0, M_PI / 4}, p), 9.0, 1e-9);
 }
 
+// A cut across the inside is off every face, so the field does not price it.
+TEST(EdgeCost, InsideCutCostsItsLengthPlusWInside)
+{
+    chitri::params p;
+    p.wField = 2;
+    p.wInside = 20;
+    EXPECT_NEAR(chitri::edge_cost(edge{0, 1, edge_kind::inside, {}, 7.0, M_PI / 4}, p), 27.0, 1e-12);
+}
+
 TEST(EdgeCost, HingeAndPogoAddFixedCost)
 {
     chitri::params p;

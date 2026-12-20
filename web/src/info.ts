@@ -1,9 +1,13 @@
 import { COPPER, GOLD, HINGE, HOUSING, MAGNET, MASK, NET_COLOR, SEAM } from './colors';
 import type { Layers } from './flatView';
-import type { Hole, RouteResult, Verification } from './types';
+import type { Hole, RouteResult, Segment, Verification } from './types';
 
 export function drilledHoles(holes: readonly Hole[]): number {
   return holes.filter((h) => h.through).length;
+}
+
+export function countSegments(nets: readonly { segments: readonly Segment[] }[], kind: Segment['kind']): number {
+  return nets.reduce((n, net) => n + net.segments.filter((s) => s.kind === kind).length, 0);
 }
 
 export function renderBadge(root: HTMLElement, v: Verification): void {
@@ -28,11 +32,11 @@ export function renderBadge(root: HTMLElement, v: Verification): void {
 
 export function renderSummary(root: HTMLElement, r: RouteResult): void {
   const used = (xs: readonly { net: unknown }[]): number => xs.filter((x) => x.net !== null).length;
-  const hinges = r.nets.reduce((n, net) => n + net.segments.filter((s) => s.kind === 'hinge').length, 0);
   const rows: [string, string][] = [
     ['wire length', `${r.nets.reduce((n, net) => n + net.length, 0).toFixed(0)} mm`],
     ['holes drilled', `${drilledHoles(r.holes)} / ${r.holes.length}`],
-    ['hinge crossings', String(hinges)],
+    ['hinge crossings', String(countSegments(r.nets, 'hinge'))],
+    ['cuts across inside', String(countSegments(r.nets, 'inside'))],
     ['connectors used', `${r.pogoConnectors.filter((c) => c.used).length} / ${r.pogoConnectors.length}`],
     ['pogo pins used', `${used(r.pogoPairs)} / ${r.pogoPairs.length}`],
   ];
@@ -44,6 +48,7 @@ const LEGEND: readonly { label: string; swatch: string }[] = [
   { label: 'GND wire', swatch: `<i class="bar" style="background:${NET_COLOR.GND}"></i>` },
   { label: 'underside (dashed)', swatch: `<i class="bar dashed" style="border-color:${NET_COLOR.GND}"></i>` },
   { label: 'hole (cable goes through)', swatch: '<i class="dot" style="background:#30343a"></i>' },
+  { label: 'cut across inside, joined after folding (dotted)', swatch: `<i class="bar dashed" style="border-color:${NET_COLOR.PWR}"></i>` },
   { label: 'hinge', swatch: `<i class="bar" style="background:${HINGE}"></i>` },
   { label: 'seam', swatch: `<i class="bar dashed" style="border-color:${SEAM}"></i>` },
   { label: 'LED / pad', swatch: `<i class="chip" style="background:${COPPER}"></i><i class="dot" style="background:${MASK}"></i>` },

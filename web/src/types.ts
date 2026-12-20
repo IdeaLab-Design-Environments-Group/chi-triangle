@@ -108,7 +108,7 @@ export interface Component {
 }
 
 export interface Segment {
-  kind: 'run' | 'through' | 'hinge' | 'pogo' | 'pad';
+  kind: 'run' | 'through' | 'hinge' | 'pogo' | 'pad' | 'inside';
   side: Side | null;
   a: Anchor;
   b: Anchor;
@@ -157,6 +157,7 @@ export interface RouteParams {
   wHinge: number;
   wPogo: number;
   wConnector: number;
+  wInside: number;
   pogoPins: SeamPins;
 }
 

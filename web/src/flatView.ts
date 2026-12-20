@@ -130,6 +130,13 @@ function drawParts(g: Element, r: RouteResult): void {
 function drawWires(g: Element, r: RouteResult): void {
   for (const net of r.nets) {
     for (const s of net.segments) {
+      if (s.kind === 'inside') {
+        el('line', {
+          x1: s.a.pos[0], y1: s.a.pos[1], x2: s.b.pos[0], y2: s.b.pos[1],
+          stroke: NET_COLOR[net.name], 'stroke-width': 0.4, 'stroke-dasharray': '0.6 1.2', 'stroke-linecap': 'round', 'stroke-opacity': 0.7,
+        }, g);
+        continue;
+      }
       if (s.kind !== 'run' && s.kind !== 'pad') continue;
       el('line', {
         x1: s.a.pos[0], y1: s.a.pos[1], x2: s.b.pos[0], y2: s.b.pos[1],
