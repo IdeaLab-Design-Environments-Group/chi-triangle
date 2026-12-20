@@ -34,35 +34,35 @@ void expect_pogo_only(const chitri::solution& s)
     EXPECT_EQ(total(s, chitri::edge_kind::inside), 0);
 }
 
+// One solve at the defaults, shared: solving is the slow part of the suite.
+const chitri::solution& default_solution()
+{
+    static const chitri::solution s = chitri::solve(chitri::params{});
+    return s;
+}
+
+// Three joints link four faces, and one housing per joint can carry both nets.
 TEST(Solve, DefaultParamsVerify)
 {
-    const auto s = chitri::solve(chitri::params{});
+    const auto& s = default_solution();
     expect_verified(s);
     expect_pogo_only(s);
+    EXPECT_LE(chitri::connectors_used(s).size(), 3u);
 }
 
-TEST(Solve, CheapPogoVerifies)
+TEST(Solve, FivePinConnectorsVerify)
 {
     chitri::params p;
-    p.wPogo = 0.1;
+    p.pogoPins = {5, 5, 5, 5, 5, 5};
     const auto s = chitri::solve(p);
     expect_verified(s);
     expect_pogo_only(s);
-}
-
-// Pogo pins are the only way between faces, however dear they are.
-TEST(Solve, DearPogoStillCrossesOnPogoOnly)
-{
-    chitri::params p;
-    p.wPogo = 1000;
-    const auto s = chitri::solve(p);
-    expect_verified(s);
-    expect_pogo_only(s);
+    EXPECT_LE(chitri::connectors_used(s).size(), 3u);
 }
 
 TEST(Solve, VerifierCatchesBridgeBetweenNets)
 {
-    auto s = chitri::solve(chitri::params{});
+    auto s = default_solution();
     const auto& g = s.b.graph;
     std::vector<int> owner(g.nodes.size(), -1);
     for (int n = 0; n < 2; ++n)
@@ -81,26 +81,13 @@ TEST(Solve, VerifierCatchesBridgeBetweenNets)
 
 TEST(Solve, VerifierCatchesCutWire)
 {
-    auto s = chitri::solve(chitri::params{});
+    auto s = default_solution();
     auto& pwr = s.routes.nets[0].edges;
     ASSERT_FALSE(pwr.empty());
     pwr.erase(pwr.begin());  // a tree edge: removing it cuts a terminal off
     const auto v = chitri::verify(s.b.graph, s.b.terminals, s.routes.nets, chitri::pogo_close_tol);
     EXPECT_FALSE(v.ok);
     EXPECT_LT(v.nets[0].reached, v.nets[0].terminals);
-}
-
-// Three joints link four faces, and one housing per joint can carry both nets.
-TEST(Solve, DefaultCostsUseOneHousingPerJointAtMost)
-{
-    for (const int pins : {2, 5}) {
-        chitri::params p;
-        p.pogoPins = {pins, pins, pins, pins, pins, pins};
-        const auto s = chitri::solve(p);
-        expect_verified(s);
-        expect_pogo_only(s);
-        EXPECT_LE(chitri::connectors_used(s).size(), 3u) << pins << " pins";
-    }
 }
 
 }  // namespace

@@ -63,9 +63,9 @@ Physical sizes come from real parts, not free parameters. `route` reads them at 
 
 | wPogo | verified | PathFinder iterations | connectors used | throughs (PWR/GND) | wire |
 |------:|:--------:|:---------------------:|:---------------:|:------------------:|-----:|
-| 0.1   | yes      | 2                     | 4               | 24 / 21            | 814 mm |
-| 20    | yes      | 2                     | 3               | 24 / 21            | 774 mm |
-| 1000  | yes      | 2                     | 3               | 24 / 21            | 774 mm |
+| 0.1   | yes      | 2                     | 4               | 10 / 25            | 838 mm |
+| 20    | yes      | 1                     | 3               | 10 / 25            | 840 mm |
+| 1000  | yes      | 1                     | 3               | 10 / 25            | 840 mm |
 
 Faces connect only through pogo connectors, so no setting crosses a hinge or cuts across the inside. Each face gets about 85 holes at the 22 AWG pitch, and all four faces integrate without the fallback. Pads sit on top and pogo pins underneath, so each cable goes through a hole to reach a pin. Each pass through a hole costs `wThrough` (default 8 mm-equivalent). A `route` run takes under 1 s at L = 60 mm, 3 s at 80 mm and 9 s at 100 mm. Every pin count from 2 to 5, and L from 50 to 100 mm, verifies.
 
@@ -90,6 +90,6 @@ Faces connect only through pogo connectors, so no setting crosses a hinge or cut
 - **Cables of two nets keep apart.** Cables may cross, one laid over the other, but two nets may not lie along the same strip of a face. The router claims grid cells of 0.92 cable widths with a 30° direction bucket for each piece, which keeps two nets' parallel cables about one lane apart. The verifier checks the exact geometry: no two nets' cables within 0.8 widths over more than one width while within 30° of parallel. The last pin pitch before a pogo pin is left out of both checks, since two nets converge there on neighbouring pins of one housing.
 - **Cables, not running stitches.** Wires are real cables threaded by hand, not stitches, so there is no `maxStitch`: a cable stays on top and goes through a hole only to bend or to reach the underside. Pads are reached on top, and pogo pins and pads only from underneath, since both sit on the inner side. The verifier checks both rules.
 - **`holePaths`** gives each net's tree as chains between pads and branch points, with each chain's hole ids in the order the cable passes them. A net is a tree, not a single path.
-- **Parts.** LEDs sit `ledInset` of the way from each face's centroid towards each corner, and the battery sits at the centre face's centroid. Each LED lies across the line from its face's centre to its corner, so neither pad faces into the corner with its own package in the way; the battery is oriented along the local field. Pads are placed and sized from the fab library. `ledInset` defaults to 0.55: at 0.5 the face-0 LEDs crowd the holder's + tab. Pads are reached on the top side only. The holder's − pad lies under the cell, so its cable ends at the pad centre, under the cell.
+- **Parts.** LEDs sit `ledInset` of the way from each face's centroid towards each corner, and the battery sits at the centre face's centroid. Each LED points at its corner with its PWR pad inward, so PWR rings the inside of each face and GND the outside and the two nets never need to cross; the battery is oriented along the local field. Pads are placed and sized from the fab library. `ledInset` defaults to 0.55: at 0.5 the face-0 LEDs crowd the holder's + tab. Pads are reached on the top side only. The holder's − pad lies under the cell, so its cable ends at the pad centre, under the cell; only one cable fits through the tile there, so GND runs as one chain from it.
 - **Router node cost** is charged on entering a node: `(edge_cost + history) × (1 + presentFactor × other nets on that resource)`.
 - **Viewer.** Cables are drawn as tubes at the cable OD, lying on the top of the tile or under the tulle. Where GND crosses PWR on a face it is drawn lifted over it. Holes are drawn at the hole diameter.

@@ -344,10 +344,10 @@ std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>&
         const vec2 c = centroid(f);
         for (int k = 0; k < 3; ++k) {
             const vec2 pos = c + p.ledInset * (f.flat[k] - c);
-            // across the line to the corner, so neither pad faces into the corner
+            // pointing at the corner, PWR inward: PWR rings the inside of the face, GND the outside
             const vec2 radial = (f.flat[k] - c).normalized();
             parts.push_back(make_part("D" + std::to_string(f.id) + std::to_string(k), part_kind::led, f.id, pos,
-                                      vec2(-radial.y(), radial.x()), lib.led));
+                                      -radial, lib.led));
         }
     }
     const face& centre = net.faces[0];

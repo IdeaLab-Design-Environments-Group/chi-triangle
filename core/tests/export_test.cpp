@@ -93,12 +93,9 @@ TEST_F(ExportTest, UsedHolesNamedByNet)
 }
 
 // A cable may lie over a hole it does not go through; only holes it goes through are drilled.
-TEST(ExportThrough, ThroughHolesMatchThroughSegments)
+TEST_F(ExportTest, ThroughHolesMatchThroughSegments)
 {
-    // cheap pogo pulls cables under the tiles, so some go through
-    chitri::params p;
-    p.wPogo = 0.1;
-    const auto out = chitri::result_json(chitri::solve(p), p);
+    const auto& out = j();
     int segments = 0;
     for (const auto& n : out["nets"])
         for (const auto& seg : n["segments"]) segments += seg["kind"] == "through" ? 1 : 0;

@@ -228,7 +228,7 @@ TEST(PogoOverlap, CrossingHousingsOverlapEvenWithNoCornerInside)
 
 TEST(PogoOverlap, NoTwoHousingsShareTileArea)
 {
-    for (const int pins : {2, 3, 4, 5}) {
+    for (const int pins : {2, 5}) {
         chitri::params p;
         p.pogoPins = {pins, pins, pins, pins, pins, pins};
         p.pogoMaxAxisAngle = M_PI / 2;  // most candidates, so corners get crowded

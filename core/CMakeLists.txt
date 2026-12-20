@@ -82,9 +82,9 @@ if(CHITRI_BUILD_TESTS)
   )
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
 
+  # one process: tests share the board and the solve they build
   enable_testing()
-  include(GoogleTest)
-  gtest_discover_tests(chitri_tests)
+  add_test(NAME chitri_tests COMMAND chitri_tests)
 endif()
 
 # pogo, field, lanes and graph construction

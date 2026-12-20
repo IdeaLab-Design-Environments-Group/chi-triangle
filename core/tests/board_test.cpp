@@ -113,15 +113,18 @@ TEST_F(BoardTest, NoCableRunsOverAPart)
     EXPECT_GT(checked, 0);
 }
 
-// Each LED lies across the line from its face's centre to its corner, so neither pad faces into
-// the corner with its own package between it and the rest of the face.
-TEST_F(BoardTest, EveryLedLiesAcrossItsCorner)
+// Each LED points at its corner with PWR inward, so PWR rings the inside of a face and GND the
+// outside, and the two nets never have to cross.
+TEST_F(BoardTest, EveryLedPointsAtItsCornerWithPwrInward)
 {
     for (const auto& pt : b().parts) {
         if (pt.kind != chitri::part_kind::led) continue;
         const auto& f = b().net.faces[pt.face];
         const chitri::vec2 centre = (f.flat[0] + f.flat[1] + f.flat[2]) / 3;
-        EXPECT_NEAR(pt.axis.dot((pt.pos - centre).normalized()), 0.0, 1e-9) << pt.id;
+        EXPECT_NEAR(std::abs(pt.axis.dot((pt.pos - centre).normalized())), 1.0, 1e-9) << pt.id;
+        const auto& pwr = pt.pads[0].net == "PWR" ? pt.pads[0] : pt.pads[1];
+        const auto& gnd = pt.pads[0].net == "PWR" ? pt.pads[1] : pt.pads[0];
+        EXPECT_LT((pwr.pos - centre).norm(), (gnd.pos - centre).norm()) << pt.id;
     }
 }
 
