@@ -15,6 +15,13 @@ double edge_cost(const edge& e, const params& p)
     return cost;
 }
 
+int cable_limit(const node& n, const params& p)
+{
+    if (n.kind == node_kind::led_pad) return p.ledPadCables;
+    if (n.kind == node_kind::battery_pad) return p.batteryPadCables;
+    return -1;
+}
+
 std::vector<int> through_edges(const routing_graph& g)
 {
     std::vector<int> out(g.nodes.size(), -1);

@@ -132,4 +132,62 @@ TEST(Verify, PadReachedFromTheUndersideIsRejected)
     EXPECT_NE(v.messages[0].find("top"), std::string::npos) << v.messages[0];
 }
 
+// Cable splits at c, a hole: no solder point there.
+TEST(Verify, CableSplittingAwayFromAPadIsRejected)
+{
+    fx::star_ids id{};
+    const auto pr = fx::star(id);
+    std::vector<int> star;
+    for (int e = 0; e < 3; ++e) star.push_back(e);  // c-t0, c-t1, c-t2
+    const auto v = chitri::verify(pr.g, pr.terminals, {{"SIG", star}}, close_tol);
+    EXPECT_FALSE(v.ok);
+}
+
+TEST(Verify, PadOverItsCableLimitIsRejected)
+{
+    fx::problem pr;
+    auto& g = pr.g;
+    std::vector<int> t;
+    for (int i = 0; i < 4; ++i) {
+        t.push_back(fx::add_node(g));
+        g.nodes.back().kind = chitri::node_kind::led_pad;
+    }
+    std::vector<int> edges;
+    for (int i = 1; i < 4; ++i) edges.push_back(fx::add_edge(g, t[0], t[i], chitri::edge_kind::run, 1));
+    pr.terminals = {{"SIG", t}};
+    chitri::params p;
+    p.ledPadCables = 2;
+    EXPECT_FALSE(chitri::verify(g, pr.terminals, {{"SIG", edges}}, close_tol, p).ok);
+    p.ledPadCables = 3;
+    EXPECT_TRUE(chitri::verify(g, pr.terminals, {{"SIG", edges}}, close_tol, p).ok);
+}
+
+// PWR and GND laid along the same line on one face: one cable on top of the other.
+TEST(Verify, CablesOfTwoNetsLyingTogetherAreRejected)
+{
+    fx::problem pr;
+    auto& g = pr.g;
+    const auto at = [&](double x, double y) {
+        const int v = fx::add_node(g);
+        g.nodes[v].face = 0;
+        g.nodes[v].side = chitri::layer_side::top;
+        g.nodes[v].pos = {x, y};
+        return v;
+    };
+    const int a0 = at(0, 0);
+    const int a1 = at(30, 0);
+    const int b0 = at(5, 0.4);
+    const int b1 = at(35, 0.4);
+    const int c0 = at(5, 5);
+    const int c1 = at(35, 5);
+    const int ea = fx::add_edge(g, a0, a1, chitri::edge_kind::run, 30);
+    const int eb = fx::add_edge(g, b0, b1, chitri::edge_kind::run, 30);
+    const int ec = fx::add_edge(g, c0, c1, chitri::edge_kind::run, 30);
+    for (const int e : {ea, eb, ec}) g.edges[e].side = chitri::layer_side::top;
+    pr.terminals = {{"PWR", {a0, a1}}, {"GND", {b0, b1}}};
+    EXPECT_FALSE(chitri::verify(g, pr.terminals, {{"PWR", {ea}}, {"GND", {eb}}}, close_tol).ok);
+    pr.terminals[1] = {"GND", {c0, c1}};
+    EXPECT_TRUE(chitri::verify(g, pr.terminals, {{"PWR", {ea}}, {"GND", {ec}}}, close_tol).ok);
+}
+
 }  // namespace

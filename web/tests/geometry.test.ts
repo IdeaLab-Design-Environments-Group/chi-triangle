@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, partOutline, cableSizes } from '../src/geometry';
+import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, partOutline, cableSizes, bumpOver } from '../src/geometry';
 import { foldPoint } from '../src/fold';
 import type { Segment, Vec2, Vec3 } from '../src/types';
 import { sample } from './helpers';
@@ -258,5 +258,29 @@ describe('cableSizes', () => {
     const s = cableSizes({});
     expect(s.wireRadius).toBeGreaterThan(0);
     expect(s.holeRadius).toBeGreaterThan(s.wireRadius);
+  });
+});
+
+describe('bumpOver', () => {
+  const under: Vec3[][] = [[[10, -10, 2], [10, 10, 2]]];
+
+  it('lifts a crossing cable over the one beneath, away from the tile', () => {
+    const path = bumpOver([[0, 0, 2], [20, 0, 2]], under, 1.6, 3);
+    const top = Math.max(...path.map((p) => p[2]));
+    expect(top).toBeCloseTo(3.6);
+    const peak = path.find((p) => p[2] > 3.5)!;
+    expect(peak[0]).toBeCloseTo(10);
+    expect(path[0]).toEqual([0, 0, 2]);
+    expect(path[path.length - 1]).toEqual([20, 0, 2]);
+  });
+
+  it('bumps downward under the tile', () => {
+    const below = bumpOver([[0, 0, -2], [20, 0, -2]], [[[10, -10, -2], [10, 10, -2]]], 1.6, 3);
+    expect(Math.min(...below.map((p) => p[2]))).toBeCloseTo(-3.6);
+  });
+
+  it('leaves a cable that crosses nothing, or a cable on the other side, unchanged', () => {
+    expect(bumpOver([[0, 5, 2], [8, 5, 2]], under, 1.6, 3)).toEqual([[0, 5, 2], [8, 5, 2]]);
+    expect(bumpOver([[0, 0, -2], [20, 0, -2]], under, 1.6, 3)).toEqual([[0, 0, -2], [20, 0, -2]]);
   });
 });

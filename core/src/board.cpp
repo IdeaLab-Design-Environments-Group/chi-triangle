@@ -1,4 +1,7 @@
 #include "chitri/board.hpp"
+#include "chitri/space.hpp"
+
+#include <map>
 
 #include <algorithm>
 #include <cmath>
@@ -194,6 +197,27 @@ public:
             }
     }
 
+    // The room each cable piece takes up, numbered for the router.
+    void add_space()
+    {
+        routing_graph& g = b_.graph;
+        std::map<space_key, int> ids;
+        g.edge_space.assign(g.edges.size(), {});
+        for (std::size_t i = 0; i < g.edges.size(); ++i) {
+            const edge& e = g.edges[i];
+            const node& a = g.nodes[e.a];
+            const node& c = g.nodes[e.b];
+            std::vector<space_key> keys;
+            if (e.kind == edge_kind::run || e.kind == edge_kind::pad)
+                keys = face_space(a.face, e.side, a.pos, c.pos, p_.cableDiameter);
+            else if (e.kind == edge_kind::inside)
+                keys = inside_space(a.folded, c.folded, p_.cableDiameter);
+            for (const space_key& k : keys)
+                g.edge_space[i].push_back(ids.try_emplace(k, static_cast<int>(ids.size())).first->second);
+        }
+        g.space_count = static_cast<int>(ids.size());
+    }
+
 private:
     board& b_;
     const params& p_;
@@ -269,6 +293,7 @@ board build_board(const params& p)
     g.add_parts();
     g.add_runs();
     g.add_inside();
+    g.add_space();
     return b;
 }
 

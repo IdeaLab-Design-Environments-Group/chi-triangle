@@ -26,8 +26,9 @@ struct verification {
 
 // Union-find over used edges. A pogo edge conducts only if its ends meet within close_tol (mm)
 // when folded. Nodes of one resource touch physically, so sharing one across nets is a short.
+// A cable splits only at a terminal pad, and each pad takes at most its cable limit.
 verification verify(const routing_graph& g, const std::vector<terminal_set>& terminals,
-                    const std::vector<net_route>& routes, double close_tol);
+                    const std::vector<net_route>& routes, double close_tol, const params& p = params{});
 
 }  // namespace chitri
 

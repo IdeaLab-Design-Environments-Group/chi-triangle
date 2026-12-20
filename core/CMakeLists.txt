@@ -78,6 +78,7 @@ if(CHITRI_BUILD_TESTS)
     tests/verify_test.cpp
     tests/params_test.cpp
     tests/footprint_test.cpp
+    tests/space_test.cpp
   )
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
 
@@ -87,7 +88,7 @@ if(CHITRI_BUILD_TESTS)
 endif()
 
 # pogo, field, lanes and graph construction
-target_sources(chitri PRIVATE src/pogo.cpp src/field.cpp src/lanes.cpp src/directional_ops.cpp src/board.cpp src/solve.cpp src/export.cpp src/footprint.cpp)
+target_sources(chitri PRIVATE src/pogo.cpp src/field.cpp src/lanes.cpp src/directional_ops.cpp src/board.cpp src/solve.cpp src/export.cpp src/footprint.cpp src/space.cpp)
 if(CHITRI_BUILD_TESTS)
   target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/field_test.cpp tests/lanes_test.cpp tests/board_test.cpp tests/solve_test.cpp tests/export_test.cpp)
 endif()

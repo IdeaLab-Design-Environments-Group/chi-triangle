@@ -1,5 +1,7 @@
 #include "chitri/verify.hpp"
 
+#include "chitri/space.hpp"
+
 #include <map>
 #include <numeric>
 #include <set>
@@ -39,12 +41,32 @@ private:
 bool valid_node(const routing_graph& g, int v) { return v >= 0 && v < static_cast<int>(g.nodes.size()); }
 
 // A cable runs straight and bends only where it is locked, so a run into a hole goes through it.
-// Pads sit on top, so each is reached on the top side. Returns the problem count.
-int check_cables(const routing_graph& g, const std::vector<net_route>& routes, std::vector<std::string>& messages)
+// Pads sit on top, so each is reached on the top side. A cable splits only at its net's pads, each
+// holding at most its cable limit. Returns the problem count.
+int check_cables(const routing_graph& g, const std::vector<terminal_set>& terminals,
+                 const std::vector<net_route>& routes, const params& p, std::vector<std::string>& messages)
 {
     const std::vector<int> through = through_edges(g);
     int problems = 0;
     for (const net_route& r : routes) {
+        std::map<int, int> degree;
+        for (const int i : r.edges)
+            if (i >= 0 && i < static_cast<int>(g.edges.size())) {
+                ++degree[g.edges[i].a];
+                ++degree[g.edges[i].b];
+            }
+        std::set<int> pads;
+        for (const terminal_set& t : terminals)
+            if (t.net == r.net) pads.insert(t.nodes.begin(), t.nodes.end());
+        for (const auto [v, d] : degree) {
+            if (!valid_node(g, v)) continue;
+            const int limit = pads.count(v) ? cable_limit(g.nodes[v], p) : 2;
+            if (limit >= 0 && d > limit) {
+                messages.push_back(r.net + ": " + std::to_string(d) + " cables meet at node " + std::to_string(v) +
+                                   (pads.count(v) ? ", over the pad's limit" : ", away from a pad"));
+                ++problems;
+            }
+        }
         std::vector<char> uses(g.edges.size(), 0);
         for (const int i : r.edges)
             if (i >= 0 && i < static_cast<int>(g.edges.size())) uses[i] = 1;
@@ -66,10 +88,42 @@ int check_cables(const routing_graph& g, const std::vector<net_route>& routes, s
     return problems;
 }
 
+bool on_face(const edge& e) { return e.kind == edge_kind::run || e.kind == edge_kind::pad; }
+
+// Two nets' cables may cross but not lie along one another on a face or touch across the inside.
+int check_room(const routing_graph& g, const std::vector<net_route>& routes, double cable,
+               std::vector<std::string>& messages)
+{
+    int problems = 0;
+    const auto valid = [&](int i) { return i >= 0 && i < static_cast<int>(g.edges.size()); };
+    for (std::size_t x = 0; x < routes.size(); ++x)
+        for (std::size_t y = x + 1; y < routes.size(); ++y)
+            for (const int i : routes[x].edges)
+                for (const int j : routes[y].edges) {
+                    if (!valid(i) || !valid(j)) continue;
+                    const edge& e = g.edges[i];
+                    const edge& f = g.edges[j];
+                    const node& ea = g.nodes[e.a];
+                    const node& eb = g.nodes[e.b];
+                    const node& fa = g.nodes[f.a];
+                    const node& fb = g.nodes[f.b];
+                    bool clash = false;
+                    if (on_face(e) && on_face(f) && ea.face == fa.face && e.side == f.side)
+                        clash = parallel_overlap(ea.pos, eb.pos, fa.pos, fb.pos, cable) > cable;
+                    else if (e.kind == edge_kind::inside && f.kind == edge_kind::inside)
+                        clash = inside_gap(ea.folded, eb.folded, fa.folded, fb.folded, cable) < touch_fraction * cable;
+                    if (!clash) continue;
+                    messages.push_back(routes[x].net + " edge " + std::to_string(i) + " and " + routes[y].net +
+                                       " edge " + std::to_string(j) + " lie in the same place");
+                    ++problems;
+                }
+    return problems;
+}
+
 }  // namespace
 
 verification verify(const routing_graph& g, const std::vector<terminal_set>& terminals,
-                    const std::vector<net_route>& routes, double close_tol)
+                    const std::vector<net_route>& routes, double close_tol, const params& p)
 {
     verification out;
     const int n = static_cast<int>(g.nodes.size());
@@ -146,7 +200,8 @@ verification verify(const routing_graph& g, const std::vector<terminal_set>& ter
                                      std::to_string(g.nodes[v].resource) + ")");
             }
 
-    const int cable_problems = check_cables(g, routes, out.messages);
+    const int cable_problems = check_cables(g, terminals, routes, p, out.messages) +
+                               check_room(g, routes, p.cableDiameter, out.messages);
     out.ok = out.shorts.empty() && cable_problems == 0;
     for (const net_check& c : out.nets) out.ok = out.ok && c.connected;
     return out;

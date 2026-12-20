@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
 import { facePose } from './fold';
-import { cableSizes, easeToward, hingeArc, insetTriangle, magnetOffset, padOutline, partOutline, roundCorners, stadium, wireChains } from './geometry';
+import { bumpOver, cableSizes, easeToward, hingeArc, insetTriangle, magnetOffset, padOutline, partOutline, roundCorners, stadium, wireChains } from './geometry';
 import type { Face, Housing, PogoConnector, RouteResult, Segment, Vec2, Vec3 } from './types';
 
 const TILE_THICK = 1.5;
@@ -268,10 +268,14 @@ export class FoldedView {
 
   private addWires(r: RouteResult): void {
     const levels = { top: TILE_THICK + this.wireRadius, bottom: -this.wireRadius };
+    // later nets are laid over the cables already on each face
+    const laid: Vec3[][][] = r.faces.map(() => []);
     for (const net of r.nets) {
       const mat = net.name === 'PWR' ? this.materials.pwr : this.materials.gnd;
       r.faces.forEach((_, face) => {
-        for (const chain of wireChains(net.segments, face, levels)) this.faceGroups[face]!.add(tube(chain, mat, this.wireRadius));
+        const chains = wireChains(net.segments, face, levels).map((c) => bumpOver(c, laid[face]!, 2 * this.wireRadius, 3 * this.wireRadius));
+        for (const chain of chains) this.faceGroups[face]!.add(tube(chain, mat, this.wireRadius));
+        laid[face]!.push(...chains);
       });
     }
   }

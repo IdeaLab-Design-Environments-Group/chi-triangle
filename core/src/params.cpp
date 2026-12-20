@@ -39,6 +39,8 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "holeWeb", p.holeWeb);
     visit(j, "holeEdgeClearance", p.holeEdgeClearance);
     visit(j, "ledInset", p.ledInset);
+    visit(j, "ledPadCables", p.ledPadCables);
+    visit(j, "batteryPadCables", p.batteryPadCables);
     visit(j, "maxIterations", p.maxIterations);
     visit(j, "presentFactorStart", p.presentFactorStart);
     visit(j, "presentFactorGrowth", p.presentFactorGrowth);

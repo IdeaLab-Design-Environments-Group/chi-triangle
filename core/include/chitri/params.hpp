@@ -49,6 +49,8 @@ struct params {
 
     // parts
     double ledInset{0.5};           // LED sits this fraction of the way from centroid to a corner
+    int ledPadCables{2};            // cables soldered to one LED pad: in and out
+    int batteryPadCables{3};        // cables soldered to one battery holder pad
 
     // PathFinder
     int maxIterations{60};

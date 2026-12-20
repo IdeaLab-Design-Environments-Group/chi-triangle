@@ -39,6 +39,8 @@ struct routing_graph {
     std::vector<node> nodes;
     std::vector<edge> edges;
     int resource_count{};
+    std::vector<std::vector<int>> edge_space;  // per edge, the space ids its cable takes up; may be empty
+    int space_count{};
 };
 
 struct terminal_set {
@@ -49,6 +51,9 @@ struct terminal_set {
 // length * (1 + wField sin^2(2 theta)) on a face, length alone across the inside, plus wHinge per hinge crossing, wPogo per pogo edge and
 // wThrough per pass through a hole. The router adds wConnector on opening a housing.
 double edge_cost(const edge& e, const params& p);
+
+// Cables a terminal pad can take, or -1 for no limit (not a pad).
+int cable_limit(const node& n, const params& p);
 
 // Per node, its through edge or -1. A cable reaching such a node along any other edge passes
 // through there: holes are where a cable bends, locked in the tile.

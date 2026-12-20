@@ -16,7 +16,7 @@ attempt route_and_verify(const board& b, const params& p, const std::vector<char
 {
     attempt a;
     a.routes = route_nets(b.graph, b.terminals, p, disabled);
-    a.check = verify(b.graph, b.terminals, a.routes.nets, pogo_close_tol);
+    a.check = verify(b.graph, b.terminals, a.routes.nets, pogo_close_tol, p);
     return a;
 }
 

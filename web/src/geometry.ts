@@ -212,3 +212,45 @@ export function cableSizes(params: Record<string, unknown>): { wireRadius: numbe
   const d = (k: string, fallback: number): number => (typeof params[k] === 'number' ? (params[k] as number) : fallback);
   return { wireRadius: d('cableDiameter', FALLBACK_CABLE) / 2, holeRadius: d('holeDiameter', FALLBACK_HOLE) / 2 };
 }
+
+// Where a level cable crosses one already lying at the same level, carry it over by `lift`
+// (away from the tile: up on top, down underneath), rising over `ramp` on each side.
+export function bumpOver(path: readonly Vec3[], under: readonly (readonly Vec3[])[], lift: number, ramp: number): Vec3[] {
+  const out: Vec3[] = [path[0]!];
+  for (let i = 1; i < path.length; i++) {
+    const p = path[i - 1]!;
+    const q = path[i]!;
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const crossings: number[] = [];
+    if (len > 0 && Math.abs(p[2] - q[2]) < 1e-9) {
+      for (const u of under) {
+        for (let j = 1; j < u.length; j++) {
+          const t = crossAt(p, q, u[j - 1]!, u[j]!);
+          if (t !== null) crossings.push(t);
+        }
+      }
+    }
+    const up = p[2] >= 0 ? lift : -lift;
+    const at = (t: number, dz: number): Vec3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + dz];
+    for (const t of crossings.sort((a, b) => a - b)) {
+      const r = ramp / len;
+      out.push(at(Math.max(0, t - r), 0), at(t, up), at(Math.min(1, t + r), 0));
+    }
+    out.push(q);
+  }
+  return out;
+}
+
+// Parameter along p-q where it crosses u-v at the same level, or null.
+function crossAt(p: Vec3, q: Vec3, u: Vec3, v: Vec3): number | null {
+  if (Math.abs(u[2] - p[2]) > 1e-6 || Math.abs(v[2] - p[2]) > 1e-6) return null;
+  const rx = q[0] - p[0];
+  const ry = q[1] - p[1];
+  const sx = v[0] - u[0];
+  const sy = v[1] - u[1];
+  const denom = rx * sy - ry * sx;
+  if (Math.abs(denom) < 1e-12) return null;
+  const t = ((u[0] - p[0]) * sy - (u[1] - p[1]) * sx) / denom;
+  const s = ((u[0] - p[0]) * ry - (u[1] - p[1]) * rx) / denom;
+  return t > 0 && t < 1 && s >= 0 && s <= 1 ? t : null;
+}

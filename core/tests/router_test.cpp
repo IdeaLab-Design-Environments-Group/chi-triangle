@@ -61,18 +61,74 @@ TEST(RouteNets, CongestionPushesOneNetOntoDetour)
     for (const int r : resources_of(pr.g, res.nets[1])) EXPECT_EQ(r0.count(r), 0u);
 }
 
-TEST(RouteNets, ThreeTerminalNetIsATreeTouchingAll)
+int degree(const chitri::routing_graph& g, const std::vector<int>& edges, int v)
+{
+    int d = 0;
+    for (const int e : edges) d += (g.edges[e].a == v) + (g.edges[e].b == v);
+    return d;
+}
+
+// A cable splits only where it is soldered, so the star's centre is passed through, never branched at.
+TEST(RouteNets, CableBranchesOnlyAtTerminals)
 {
     fx::star_ids id{};
-    const auto pr = fx::star(id);
+    auto pr = fx::star(id);
+    fx::add_edge(pr.g, id.t1, id.t2, chitri::edge_kind::run, 6);
     const auto res = chitri::route_nets(pr.g, pr.terminals, chitri::params{});
     ASSERT_EQ(res.nets.size(), 1u);
     const auto& edges = res.nets[0].edges;
     const auto touched = nodes_of(pr.g, res.nets[0]);
     for (const int t : {id.t0, id.t1, id.t2}) EXPECT_EQ(touched.count(t), 1u);
     EXPECT_EQ(touched.count(id.x), 0u);
+    EXPECT_LE(degree(pr.g, edges, id.c), 2);
     EXPECT_EQ(edges.size() + 1, touched.size());  // connected with n-1 edges is a tree
-    EXPECT_EQ(std::set<int>(edges.begin(), edges.end()).size(), edges.size());
+}
+
+// Four LED pads around a hub pad t0; two cables fit on one pad, so the third goes on round.
+TEST(RouteNets, PadTakesAtMostItsCableLimit)
+{
+    fx::problem pr;
+    auto& g = pr.g;
+    std::vector<int> t;
+    for (int i = 0; i < 4; ++i) {
+        t.push_back(fx::add_node(g));
+        g.nodes.back().kind = chitri::node_kind::led_pad;
+    }
+    for (int i = 1; i < 4; ++i) fx::add_edge(g, t[0], t[i], chitri::edge_kind::run, 1);
+    fx::add_edge(g, t[1], t[2], chitri::edge_kind::run, 5);
+    fx::add_edge(g, t[2], t[3], chitri::edge_kind::run, 5);
+    pr.terminals = {{"SIG", t}};
+    chitri::params p;
+    p.ledPadCables = 2;
+    const auto res = chitri::route_nets(g, pr.terminals, p);
+    const auto touched = nodes_of(g, res.nets[0]);
+    for (const int v : t) EXPECT_EQ(touched.count(v), 1u);
+    for (const int v : t) EXPECT_LE(degree(g, res.nets[0].edges, v), 2) << v;
+}
+
+// Both nets' direct runs lie along the same strip; one must take its detour.
+TEST(RouteNets, TwoNetsNeverLieAlongTheSameStrip)
+{
+    fx::problem pr;
+    auto& g = pr.g;
+    const int a0 = fx::add_node(g);
+    const int a1 = fx::add_node(g);
+    const int b0 = fx::add_node(g);
+    const int b1 = fx::add_node(g);
+    const int bd = fx::add_node(g);
+    const int a_direct = fx::add_edge(g, a0, a1, chitri::edge_kind::run, 1);
+    const int b_direct = fx::add_edge(g, b0, b1, chitri::edge_kind::run, 1);
+    fx::add_edge(g, b0, bd, chitri::edge_kind::run, 2);
+    fx::add_edge(g, bd, b1, chitri::edge_kind::run, 2);
+    g.edge_space.assign(g.edges.size(), {});
+    g.edge_space[a_direct] = {0};
+    g.edge_space[b_direct] = {0};
+    g.space_count = 1;
+    pr.terminals = {{"PWR", {a0, a1}}, {"GND", {b0, b1}}};
+    const auto res = chitri::route_nets(g, pr.terminals, chitri::params{});
+    EXPECT_TRUE(res.converged);
+    EXPECT_EQ(res.nets[0].edges, std::vector<int>{a_direct});
+    EXPECT_EQ(std::count(res.nets[1].edges.begin(), res.nets[1].edges.end(), b_direct), 0);
 }
 
 TEST(RouteNets, PogoTakenOnlyWhenCheap)
