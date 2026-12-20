@@ -4,7 +4,7 @@
   "title": "chitriangle route result",
   "description": "Output of `route`. Lengths in mm, angles in rad. 2D points are flat-net coordinates; map a face's point to the folded pose with faces[f].rotation * [x, y, 0] + faces[f].offset.",
   "type": "object",
-  "required": ["version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs", "pogoConnectors", "components", "nets", "verification", "stats"],
+  "required": ["version", "params", "faces", "field", "lanes", "holes", "hingeSlots", "pogoPairs", "pogoConnectors", "components", "nets", "threading", "verification", "stats"],
   "additionalProperties": false,
   "definitions": {
     "vec2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
@@ -224,6 +224,44 @@
                 "pos": { "$ref": "#/definitions/vec2" },
                 "size": { "$ref": "#/definitions/vec2" },
                 "round": { "description": "circle pad, diameter size[0]", "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "threading": {
+      "description": "Per net, its cables in the order to thread them by hand, each a list of steps from one solder point to the next",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["net", "cables"],
+        "additionalProperties": false,
+        "properties": {
+          "net": { "$ref": "#/definitions/netName" },
+          "cables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["length", "steps"],
+              "additionalProperties": false,
+              "properties": {
+                "length": { "type": "number" },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["action", "label", "at", "side", "length"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": { "type": "string", "enum": ["solder", "lay", "pass", "pogo", "end"] },
+                      "label": { "type": "string" },
+                      "at": { "$ref": "#/definitions/anchor" },
+                      "side": { "oneOf": [{ "$ref": "#/definitions/side" }, { "type": "null" }] },
+                      "length": { "type": "number" }
+                    }
+                  }
+                }
               }
             }
           }

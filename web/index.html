@@ -31,6 +31,11 @@
       </section>
     </aside>
     <main>
+      <nav id="tabs">
+        <button type="button" data-tab="sim" class="on">sim</button>
+        <button type="button" data-tab="threading">threading</button>
+      </nav>
+      <div id="sim-view" class="view">
       <section id="flat" class="pane"><span class="pane-title">flat net</span></section>
       <section id="folded" class="pane">
         <span class="pane-title">folded</span>
@@ -42,6 +47,11 @@
           <button id="refold" type="button">replay fold</button>
         </div>
       </section>
+      </div>
+      <div id="thread-view" class="view" hidden>
+        <section id="thread-list" class="pane"><span class="pane-title">how to thread each net</span><div id="thread-steps"></div></section>
+        <section id="thread-flat" class="pane"><span class="pane-title">selected cable</span></section>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

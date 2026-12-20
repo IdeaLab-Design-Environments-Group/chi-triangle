@@ -41,6 +41,8 @@ npm run dev      # Vite, proxies /api to the server
 
 Without the server the page loads `web/public/sample-result.json`, which is real `route` output at default params.
 
+The **threading** tab lists, per net, the cables in the order to thread them by hand: each starts at a pad an earlier cable already reached and lists every step (lay on top or underneath, pull through a hole, cross on a pogo pin, solder). Picking a cable highlights it on the flat net. The steps come from `plan_threading` (`core/include/chitri/threading.hpp`), which works on any routed graph and net; only the step labels (part, hole and connector names) come from this board.
+
 ## Part sizes
 
 Physical sizes come from real parts, not free parameters. `route` reads them at run time from `footprints/fab/`, copied from the FabLab KiCad library (CC BY 4.0, see `footprints/fab/LICENSE`) and parsed with the reader from the chitos repo (`core/third_party/kicad`).

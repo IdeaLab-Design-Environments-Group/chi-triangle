@@ -2,6 +2,7 @@
 #include <set>
 #include <map>
 #include "chitri/export.hpp"
+#include "chitri/threading.hpp"
 
 #include <string>
 
@@ -156,6 +157,55 @@ json nets_json(const solution& s)
     return out;
 }
 
+// Names a node the way a person threading the board finds it.
+std::string node_label(const board& b, int v)
+{
+    const node& n = b.graph.nodes[v];
+    switch (n.kind) {
+    case node_kind::led_pad:
+    case node_kind::battery_pad:
+        for (const part& pt : b.parts)
+            for (std::size_t i = 0; i < pt.pad_nodes.size(); ++i)
+                if (pt.pad_nodes[i] == v) return pt.id + " " + pt.pads[i].net + " pad";
+        break;
+    case node_kind::hole: return "hole " + std::to_string(n.source_id) + (n.side == layer_side::top ? " (top)" : " (underside)");
+    case node_kind::pogo_end: {
+        const pogo_pair& q = b.pogos[n.source_id];
+        const std::vector<joint> joints = net_joints(b.net);
+        int number = 1;  // joints are numbered within their kind
+        for (int j = 0; j < q.seam; ++j) number += joints[j].hinge == joints[q.seam].hinge ? 1 : 0;
+        const std::string joint = (joints[q.seam].hinge ? "hinge " : "seam ") + std::to_string(number);
+        return joint + " pin " + std::to_string(q.index + 1) + (n.face == q.pin_face ? " (male)" : " (female)");
+    }
+    case node_kind::hinge_slot: return "hinge slot " + std::to_string(n.source_id);
+    }
+    return "node " + std::to_string(v);
+}
+
+json threading_json(const solution& s)
+{
+    const routing_graph& g = s.b.graph;
+    json out = json::array();
+    for (std::size_t n = 0; n < s.routes.nets.size(); ++n) {
+        const net_plan plan = plan_threading(g, s.b.terminals[n], s.routes.nets[n]);
+        json cables = json::array();
+        for (const cable_plan& c : plan.cables) {
+            json steps = json::array();
+            for (const thread_step& st : c.steps) {
+                const node& at = g.nodes[st.node];
+                steps.push_back({{"action", action_name(st.action)},
+                                 {"label", node_label(s.b, st.node)},
+                                 {"at", anchor(at.face, at.pos)},
+                                 {"side", st.side == layer_side::none ? json(nullptr) : json(side_name(st.side))},
+                                 {"length", st.length}});
+            }
+            cables.push_back({{"length", c.length}, {"steps", steps}});
+        }
+        out.push_back({{"net", plan.net}, {"cables", cables}});
+    }
+    return out;
+}
+
 json verification_json(const verification& v)
 {
     json nets = json::array();
@@ -276,6 +326,7 @@ nlohmann::json result_json(const solution& s, const params& /*given*/)
             {"pogoConnectors", connectors},
             {"components", parts},
             {"nets", nets_json(s)},
+            {"threading", threading_json(s)},
             {"verification", verification_json(s.check)},
             {"stats", stats_json(s)}};
 }

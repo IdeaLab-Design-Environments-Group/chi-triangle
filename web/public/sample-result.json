@@ -35677,6 +35677,2140 @@
   "iterations": 1,
   "notes": []
  },
+ "threading": [
+  {
+   "cables": [
+    {
+     "length": 7.361576859709496,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         52.331780264211496,
+         43.14401009960917
+        ]
+       },
+       "label": "BT1 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         44.972243186433545,
+         43.317295593006364
+        ]
+       },
+       "label": "D02 PWR pad",
+       "length": 7.361576859709496,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         44.972243186433545,
+         43.317295593006364
+        ]
+       },
+       "label": "D02 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 27.210285643297752,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         52.331780264211496,
+         43.14401009960917
+        ]
+       },
+       "label": "BT1 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         51.922993688954406,
+         46.932606292957715
+        ]
+       },
+       "label": "hole 48 (top)",
+       "length": 3.810586251532107,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         51.922993688954406,
+         46.932606292957715
+        ]
+       },
+       "label": "hole 48 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         68.79609395732527,
+         44.65432845760759
+        ]
+       },
+       "label": "hole 24 (underside)",
+       "length": 17.026216918668236,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         68.79609395732527,
+         44.65432845760759
+        ]
+       },
+       "label": "hole 24 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         75.02775681356646,
+         43.317295593006364
+        ]
+       },
+       "label": "D01 PWR pad",
+       "length": 6.373482473097406,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         75.02775681356646,
+         43.317295593006364
+        ]
+       },
+       "label": "D01 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 31.95751760836223,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         52.331780264211496,
+         43.14401009960917
+        ]
+       },
+       "label": "BT1 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         48.944374059673564,
+         43.27361901231555
+        ]
+       },
+       "label": "hole 57 (top)",
+       "length": 3.389884845359058,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         48.944374059673564,
+         43.27361901231555
+        ]
+       },
+       "label": "hole 57 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         55.27784077633642,
+         23.488644720929514
+        ]
+       },
+       "label": "hole 14 (underside)",
+       "length": 20.77397430348566,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         55.27784077633642,
+         23.488644720929514
+        ]
+       },
+       "label": "hole 14 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         60.0,
+         17.288457268119892
+        ]
+       },
+       "label": "D00 PWR pad",
+       "length": 7.7936584595175145,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         60.0,
+         17.288457268119892
+        ]
+       },
+       "label": "D00 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 29.291301971629057,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         60.0,
+         17.288457268119892
+        ]
+       },
+       "label": "D00 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         52.86501225465244,
+         21.927717547867616
+        ]
+       },
+       "label": "hole 16 (top)",
+       "length": 8.510627830513139,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         52.86501225465244,
+         21.927717547867616
+        ]
+       },
+       "label": "hole 16 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         48.657266856103746,
+         26.36023530983408
+        ]
+       },
+       "label": "hinge 1 pin 1 (male)",
+       "length": 6.111655671678169,
+       "side": "bottom"
+      },
+      {
+       "action": "pogo",
+       "at": {
+        "face": 1,
+        "pos": [
+         43.151923788646684,
+         23.1817240078565
+        ]
+       },
+       "label": "hinge 1 pin 1 (female)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         44.48546984427306,
+         15.048906031145123
+        ]
+       },
+       "label": "hole 97 (underside)",
+       "length": 8.241424229148528,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         44.48546984427306,
+         15.048906031145123
+        ]
+       },
+       "label": "hole 97 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         45.027756813566455,
+         8.644228634059946
+        ]
+       },
+       "label": "D11 PWR pad",
+       "length": 6.4275942402892206,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         45.027756813566455,
+         8.644228634059946
+        ]
+       },
+       "label": "D11 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 30.05551362713291,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         45.027756813566455,
+         8.644228634059946
+        ]
+       },
+       "label": "D11 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         30.0,
+         34.67306695894642
+        ]
+       },
+       "label": "D12 PWR pad",
+       "length": 30.05551362713291,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         30.0,
+         34.67306695894642
+        ]
+       },
+       "label": "D12 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 30.05551362713291,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         30.0,
+         34.67306695894642
+        ]
+       },
+       "label": "D12 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         14.972243186433545,
+         8.644228634059946
+        ]
+       },
+       "label": "D10 PWR pad",
+       "length": 30.05551362713291,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         14.972243186433545,
+         8.644228634059946
+        ]
+       },
+       "label": "D10 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 35.4178662945237,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         14.972243186433545,
+         8.644228634059946
+        ]
+       },
+       "label": "D10 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         25.463281906563747,
+         11.15630201038159
+        ]
+       },
+       "label": "hole 119 (top)",
+       "length": 10.78760427876807,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         25.463281906563747,
+         11.15630201038159
+        ]
+       },
+       "label": "hole 119 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         31.499999999999993,
+         3.357022603955137
+        ]
+       },
+       "label": "seam 1 pin 1 (male)",
+       "length": 9.862592184569346,
+       "side": "bottom"
+      },
+      {
+       "action": "pogo",
+       "at": {
+        "face": 2,
+        "pos": [
+         88.5,
+         3.0
+        ]
+       },
+       "label": "seam 1 pin 1 (female)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         77.7619261349634,
+         6.661510051908666
+        ]
+       },
+       "label": "hole 275 (underside)",
+       "length": 11.345170170218259,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         77.7619261349634,
+         6.661510051908666
+        ]
+       },
+       "label": "hole 275 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         74.97224318643354,
+         8.644228634059946
+        ]
+       },
+       "label": "D22 PWR pad",
+       "length": 3.4224996609680223,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         74.97224318643354,
+         8.644228634059946
+        ]
+       },
+       "label": "D22 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 30.05551362713291,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         74.97224318643354,
+         8.644228634059946
+        ]
+       },
+       "label": "D22 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         90.0,
+         34.67306695894642
+        ]
+       },
+       "label": "D21 PWR pad",
+       "length": 30.05551362713291,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         90.0,
+         34.67306695894642
+        ]
+       },
+       "label": "D21 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 30.05551362713291,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         90.0,
+         34.67306695894642
+        ]
+       },
+       "label": "D21 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         105.02775681356646,
+         8.644228634059946
+        ]
+       },
+       "label": "D20 PWR pad",
+       "length": 30.05551362713291,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         105.02775681356646,
+         8.644228634059946
+        ]
+       },
+       "label": "D20 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 35.417866294523684,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         105.02775681356646,
+         8.644228634059946
+        ]
+       },
+       "label": "D20 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         97.60671809343626,
+         16.47369798961804
+        ]
+       },
+       "label": "hole 230 (top)",
+       "length": 10.787604278768057,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         97.60671809343626,
+         16.47369798961804
+        ]
+       },
+       "label": "hole 230 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         101.34273314389625,
+         25.60128891723224
+        ]
+       },
+       "label": "seam 2 pin 1 (male)",
+       "length": 9.862592184569362,
+       "side": "bottom"
+      },
+      {
+       "action": "pogo",
+       "at": {
+        "face": 3,
+        "pos": [
+         73.15192378864668,
+         75.14324823492281
+        ]
+       },
+       "label": "seam 2 pin 1 (female)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         75.34999999999997,
+         64.01304845413301
+        ]
+       },
+       "label": "hole 386 (underside)",
+       "length": 11.345170170218267,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 3,
+        "pos": [
+         75.34999999999997,
+         64.01304845413301
+        ]
+       },
+       "label": "hole 386 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         75.02775681356646,
+         60.60575286112626
+        ]
+       },
+       "label": "D32 PWR pad",
+       "length": 3.422499660967996,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         75.02775681356646,
+         60.60575286112626
+        ]
+       },
+       "label": "D32 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 30.05551362713291,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         75.02775681356646,
+         60.60575286112626
+        ]
+       },
+       "label": "D32 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         44.972243186433545,
+         60.60575286112626
+        ]
+       },
+       "label": "D31 PWR pad",
+       "length": 30.05551362713291,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         44.972243186433545,
+         60.60575286112626
+        ]
+       },
+       "label": "D31 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 30.0555136271329,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         44.972243186433545,
+         60.60575286112626
+        ]
+       },
+       "label": "D31 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         60.0,
+         86.63459118601273
+        ]
+       },
+       "label": "D30 PWR pad",
+       "length": 30.0555136271329,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         60.0,
+         86.63459118601273
+        ]
+       },
+       "label": "D30 PWR pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    }
+   ],
+   "net": "PWR"
+  },
+  {
+   "cables": [
+    {
+     "length": 26.11748431277673,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         60.0,
+         34.64101615137754
+        ]
+       },
+       "label": "BT1 GND pad",
+       "length": 0.0,
+       "side": "bottom"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         57.40156255888529,
+         11.927198439695427
+        ]
+       },
+       "label": "hole 4 (underside)",
+       "length": 22.861963873974407,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         57.40156255888529,
+         11.927198439695427
+        ]
+       },
+       "label": "hole 4 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         60.0,
+         13.888457268119893
+        ]
+       },
+       "label": "D00 GND pad",
+       "length": 3.2555204388023244,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         60.0,
+         13.888457268119893
+        ]
+       },
+       "label": "D00 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 42.6140680190166,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         60.0,
+         13.888457268119893
+        ]
+       },
+       "label": "D00 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         62.194057313045995,
+         11.830870569870815
+        ]
+       },
+       "label": "hole 1 (top)",
+       "length": 3.0079146453551764,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         62.194057313045995,
+         11.830870569870815
+        ]
+       },
+       "label": "hole 1 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         80.87896943773941,
+         41.180514655208626
+        ]
+       },
+       "label": "hole 35 (underside)",
+       "length": 34.79263641984493,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         80.87896943773941,
+         41.180514655208626
+        ]
+       },
+       "label": "hole 35 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         77.97224318643354,
+         45.01729559300637
+        ]
+       },
+       "label": "D01 GND pad",
+       "length": 4.813516953816491,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         77.97224318643354,
+         45.01729559300637
+        ]
+       },
+       "label": "D01 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 40.58747806249986,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         77.97224318643354,
+         45.01729559300637
+        ]
+       },
+       "label": "D01 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         76.14693529665261,
+         49.391932875860554
+        ]
+       },
+       "label": "hole 28 (top)",
+       "length": 4.740168799635134,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         76.14693529665261,
+         49.391932875860554
+        ]
+       },
+       "label": "hole 28 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         44.773607180204834,
+         48.5347063637828
+        ]
+       },
+       "label": "hole 54 (underside)",
+       "length": 31.38503710998765,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         44.773607180204834,
+         48.5347063637828
+        ]
+       },
+       "label": "hole 54 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         42.027756813566455,
+         45.01729559300637
+        ]
+       },
+       "label": "D02 GND pad",
+       "length": 4.462272152877075,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         42.027756813566455,
+         45.01729559300637
+        ]
+       },
+       "label": "D02 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 39.6173834051912,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         42.027756813566455,
+         45.01729559300637
+        ]
+       },
+       "label": "D02 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         39.06977212975666,
+         43.53238918453239
+        ]
+       },
+       "label": "hole 50 (top)",
+       "length": 3.309776492692585,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 0,
+        "pos": [
+         39.06977212975666,
+         43.53238918453239
+        ]
+       },
+       "label": "hole 50 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 0,
+        "pos": [
+         47.38726685610375,
+         28.55993983544655
+        ]
+       },
+       "label": "hinge 1 pin 2 (male)",
+       "length": 17.12760806516055,
+       "side": "bottom"
+      },
+      {
+       "action": "pogo",
+       "at": {
+        "face": 1,
+        "pos": [
+         41.88192378864669,
+         25.38142853346897
+        ]
+       },
+       "label": "hinge 1 pin 2 (female)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         34.86416783389129,
+         37.8534899480909
+        ]
+       },
+       "label": "hole 159 (underside)",
+       "length": 14.310877491286345,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         34.86416783389129,
+         37.8534899480909
+        ]
+       },
+       "label": "hole 159 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         30.0,
+         38.07306695894643
+        ]
+       },
+       "label": "D12 GND pad",
+       "length": 4.869121356051716,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         30.0,
+         38.07306695894643
+        ]
+       },
+       "label": "D12 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 41.01183868210646,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         30.0,
+         38.07306695894643
+        ]
+       },
+       "label": "D12 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         28.011771854654825,
+         37.44218793770912
+        ]
+       },
+       "label": "hole 163 (top)",
+       "length": 2.0859193410532577,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         28.011771854654825,
+         37.44218793770912
+        ]
+       },
+       "label": "hole 163 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         46.43177185465481,
+         5.537812062290445
+        ]
+       },
+       "label": "hole 108 (underside)",
+       "length": 36.839999999999954,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         46.43177185465481,
+         5.537812062290445
+        ]
+       },
+       "label": "hole 108 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         47.972243186433545,
+         6.944228634059947
+        ]
+       },
+       "label": "D11 GND pad",
+       "length": 2.085919341053249,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         47.972243186433545,
+         6.944228634059947
+        ]
+       },
+       "label": "D11 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 46.18406037282754,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         47.972243186433545,
+         6.944228634059947
+        ]
+       },
+       "label": "D11 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         50.214167833891246,
+         11.266510051908664
+        ]
+       },
+       "label": "hole 100 (top)",
+       "length": 4.869121356051691,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         50.214167833891246,
+         11.266510051908664
+        ]
+       },
+       "label": "hole 100 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         16.363489948090873,
+         2.357604020763392
+        ]
+       },
+       "label": "hole 75 (underside)",
+       "length": 35.003385550543406,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         16.363489948090873,
+         2.357604020763392
+        ]
+       },
+       "label": "hole 75 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         12.027756813566455,
+         6.944228634059947
+        ]
+       },
+       "label": "D10 GND pad",
+       "length": 6.3115534662324375,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         12.027756813566455,
+         6.944228634059947
+        ]
+       },
+       "label": "D10 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 39.18093955325365,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         12.027756813566455,
+         6.944228634059947
+        ]
+       },
+       "label": "D10 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         12.169791958472665,
+         3.481302010381629
+        ]
+       },
+       "label": "hole 64 (top)",
+       "length": 3.4658382511837798,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 1,
+        "pos": [
+         12.169791958472665,
+         3.481302010381629
+        ]
+       },
+       "label": "hole 64 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 1,
+        "pos": [
+         28.96,
+         3.3570226039551443
+        ]
+       },
+       "label": "seam 1 pin 2 (male)",
+       "length": 16.790667986969158,
+       "side": "bottom"
+      },
+      {
+       "action": "pogo",
+       "at": {
+        "face": 2,
+        "pos": [
+         91.03999999999999,
+         3.0
+        ]
+       },
+       "label": "seam 1 pin 2 (female)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         103.63651005190913,
+         2.357604020763383
+        ]
+       },
+       "label": "hole 198 (underside)",
+       "length": 12.61287984886827,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         103.63651005190913,
+         2.357604020763383
+        ]
+       },
+       "label": "hole 198 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         107.97224318643354,
+         6.944228634059947
+        ]
+       },
+       "label": "D20 GND pad",
+       "length": 6.311553466232445,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         107.97224318643354,
+         6.944228634059947
+        ]
+       },
+       "label": "D20 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 38.63346625879961,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         107.97224318643354,
+         6.944228634059947
+        ]
+       },
+       "label": "D20 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         109.77651005190913,
+         12.992395979236282
+        ]
+       },
+       "label": "hole 186 (top)",
+       "length": 6.311553466232417,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         109.77651005190913,
+         12.992395979236282
+        ]
+       },
+       "label": "hole 186 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         91.98822814534518,
+         37.44218793770912
+        ]
+       },
+       "label": "hole 219 (underside)",
+       "length": 30.235993451513938,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         91.98822814534518,
+         37.44218793770912
+        ]
+       },
+       "label": "hole 219 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         90.0,
+         38.07306695894643
+        ]
+       },
+       "label": "D21 GND pad",
+       "length": 2.0859193410532577,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         90.0,
+         38.07306695894643
+        ]
+       },
+       "label": "D21 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 40.43824271210333,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         90.0,
+         38.07306695894643
+        ]
+       },
+       "label": "D21 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         85.13583216610874,
+         37.85348994809088
+        ]
+       },
+       "label": "hole 211 (top)",
+       "length": 4.869121356051688,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         85.13583216610874,
+         37.85348994809088
+        ]
+       },
+       "label": "hole 211 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         69.78583216610875,
+         11.266510051908657
+        ]
+       },
+       "label": "hole 270 (underside)",
+       "length": 30.69999999999996,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         69.78583216610875,
+         11.266510051908657
+        ]
+       },
+       "label": "hole 270 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         72.02775681356646,
+         6.944228634059947
+        ]
+       },
+       "label": "D22 GND pad",
+       "length": 4.8691213560516875,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         72.02775681356646,
+         6.944228634059947
+        ]
+       },
+       "label": "D22 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 59.67684069778465,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         72.02775681356646,
+         6.944228634059947
+        ]
+       },
+       "label": "D22 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         73.5682281453452,
+         5.537812062290436
+        ]
+       },
+       "label": "hole 274 (top)",
+       "length": 2.0859193410532657,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         73.5682281453452,
+         5.537812062290436
+        ]
+       },
+       "label": "hole 274 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         82.36692613496339,
+         14.637604020763343
+        ]
+       },
+       "label": "hole 232 (underside)",
+       "length": 12.657934270646193,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         82.36692613496339,
+         14.637604020763343
+        ]
+       },
+       "label": "hole 232 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         92.70062412458161,
+         26.396093968854466
+        ]
+       },
+       "label": "hole 220 (top)",
+       "length": 15.653989906729834,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 2,
+        "pos": [
+         92.70062412458161,
+         26.396093968854466
+        ]
+       },
+       "label": "hole 220 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 2,
+        "pos": [
+         102.61273314389624,
+         23.401584391619764
+        ]
+       },
+       "label": "seam 2 pin 2 (male)",
+       "length": 10.354563864254676,
+       "side": "bottom"
+      },
+      {
+       "action": "pogo",
+       "at": {
+        "face": 3,
+        "pos": [
+         71.88192378864669,
+         77.34295276053528
+        ]
+       },
+       "label": "seam 2 pin 2 (female)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         66.13999999999997,
+         88.57304845413292
+        ]
+       },
+       "label": "hole 309 (underside)",
+       "length": 12.612879848868266,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 3,
+        "pos": [
+         66.13999999999997,
+         88.57304845413292
+        ]
+       },
+       "label": "hole 309 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         60.0,
+         90.03459118601273
+        ]
+       },
+       "label": "D30 GND pad",
+       "length": 6.311553466232413,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         60.0,
+         90.03459118601273
+        ]
+       },
+       "label": "D30 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 38.63346625879962,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         60.0,
+         90.03459118601273
+        ]
+       },
+       "label": "D30 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         53.859999999999985,
+         88.5730484541329
+        ]
+       },
+       "label": "hole 297 (top)",
+       "length": 6.311553466232457,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 3,
+        "pos": [
+         53.859999999999985,
+         88.5730484541329
+        ]
+       },
+       "label": "hole 297 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         41.58,
+         60.943048454133006
+        ]
+       },
+       "label": "hole 330 (underside)",
+       "length": 30.23599345151394,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 3,
+        "pos": [
+         41.58,
+         60.943048454133006
+        ]
+       },
+       "label": "hole 330 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         42.027756813566455,
+         58.90575286112626
+        ]
+       },
+       "label": "D31 GND pad",
+       "length": 2.085919341053219,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         42.027756813566455,
+         58.90575286112626
+        ]
+       },
+       "label": "D31 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    },
+    {
+     "length": 40.43824271210341,
+     "steps": [
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         42.027756813566455,
+         58.90575286112626
+        ]
+       },
+       "label": "D31 GND pad",
+       "length": 0.0,
+       "side": "top"
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         44.65,
+         54.80304845413301
+        ]
+       },
+       "label": "hole 322 (top)",
+       "length": 4.869121356051721,
+       "side": "top"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 3,
+        "pos": [
+         44.65,
+         54.80304845413301
+        ]
+       },
+       "label": "hole 322 (underside)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         75.34999999999997,
+         54.803048454133034
+        ]
+       },
+       "label": "hole 381 (underside)",
+       "length": 30.699999999999967,
+       "side": "bottom"
+      },
+      {
+       "action": "pass",
+       "at": {
+        "face": 3,
+        "pos": [
+         75.34999999999997,
+         54.803048454133034
+        ]
+       },
+       "label": "hole 381 (top)",
+       "length": 0.0,
+       "side": null
+      },
+      {
+       "action": "lay",
+       "at": {
+        "face": 3,
+        "pos": [
+         77.97224318643354,
+         58.90575286112626
+        ]
+       },
+       "label": "D32 GND pad",
+       "length": 4.869121356051722,
+       "side": "top"
+      },
+      {
+       "action": "solder",
+       "at": {
+        "face": 3,
+        "pos": [
+         77.97224318643354,
+         58.90575286112626
+        ]
+       },
+       "label": "D32 GND pad",
+       "length": 0.0,
+       "side": "top"
+      }
+     ]
+    }
+   ],
+   "net": "GND"
+  }
+ ],
  "verification": {
   "messages": [],
   "nets": [

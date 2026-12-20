@@ -92,6 +92,32 @@ TEST_F(ExportTest, UsedHolesNamedByNet)
     EXPECT_EQ(nets, (std::set<std::string>{"PWR", "GND"}));
 }
 
+// Threading steps cover each net's cables once, pad to pad, starting at the battery.
+TEST_F(ExportTest, ThreadingCoversEveryCableFromTheBattery)
+{
+    ASSERT_EQ(j()["threading"].size(), 2u);
+    for (std::size_t n = 0; n < 2; ++n) {
+        const auto& t = j()["threading"][n];
+        EXPECT_EQ(t["net"], j()["nets"][n]["name"]);
+        ASSERT_FALSE(t["cables"].empty());
+        EXPECT_EQ(t["cables"][0]["steps"][0]["label"].get<std::string>().rfind("BT1", 0), 0u);
+        std::size_t moves = 0;
+        double length = 0;
+        for (const auto& c : t["cables"]) {
+            EXPECT_EQ(c["steps"].front()["action"], "solder");
+            EXPECT_EQ(c["steps"].back()["action"], "solder");
+            moves += c["steps"].size() - 2;
+            length += c["length"].get<double>();
+            for (const auto& st : c["steps"]) {
+                EXPECT_FALSE(st["label"].get<std::string>().empty());
+                EXPECT_TRUE(st["at"]["face"].is_number_integer());
+            }
+        }
+        EXPECT_EQ(moves, j()["nets"][n]["segments"].size());
+        EXPECT_NEAR(length, j()["nets"][n]["length"].get<double>(), 1e-9);
+    }
+}
+
 // A cable may lie over a hole it does not go through; only holes it goes through are drilled.
 TEST_F(ExportTest, ThroughHolesMatchThroughSegments)
 {

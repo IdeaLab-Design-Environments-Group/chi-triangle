@@ -48,6 +48,7 @@ add_library(chitri
   src/graph.cpp
   src/router.cpp
   src/verify.cpp
+  src/threading.cpp
 )
 target_include_directories(chitri PUBLIC include)
 target_link_libraries(chitri PUBLIC geometry_deps nlohmann_json::nlohmann_json)
@@ -79,6 +80,7 @@ if(CHITRI_BUILD_TESTS)
     tests/params_test.cpp
     tests/footprint_test.cpp
     tests/space_test.cpp
+    tests/threading_test.cpp
   )
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
 

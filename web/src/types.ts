@@ -121,6 +121,24 @@ export interface Net {
   segments: readonly Segment[];
 }
 
+export interface ThreadStep {
+  action: 'solder' | 'lay' | 'pass' | 'pogo' | 'end';
+  label: string;
+  at: Anchor;
+  side: Side | null;
+  length: number;
+}
+
+export interface ThreadCable {
+  length: number;
+  steps: readonly ThreadStep[];
+}
+
+export interface NetThreading {
+  net: NetName;
+  cables: readonly ThreadCable[];
+}
+
 export interface NetVerification {
   name: NetName;
   terminals: number;
@@ -147,6 +165,7 @@ export interface RouteResult {
   pogoConnectors: readonly PogoConnector[];
   components: readonly Component[];
   nets: readonly Net[];
+  threading: readonly NetThreading[];
   verification: Verification;
   stats: { iterations: number; fieldMethod: string; notes: readonly string[] };
 }

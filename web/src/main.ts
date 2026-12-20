@@ -4,6 +4,7 @@ import { DEFAULT_LAYERS, renderFlat, type Layers } from './flatView';
 import { FoldedView } from './foldedView';
 import { renderBadge, renderLayerToggles, renderLegend, renderSummary } from './info';
 import { emptySeams, jointName, ParamsPanel, paramsFromResult } from './paramsPanel';
+import { renderThreading, type Selection } from './threading';
 import type { RouteParams, RouteResult } from './types';
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -20,6 +21,23 @@ const foldValue = byId('fold-val');
 let current: RouteResult | null = null;
 let layers: Layers = DEFAULT_LAYERS;
 let dragging = false;
+let picked: Selection = { net: 'PWR', cable: 0 };
+
+function drawThreading(): void {
+  if (current === null) return;
+  renderThreading(byId('thread-steps'), byId('thread-flat'), current, picked, (s) => {
+    picked = s;
+    drawThreading();
+  });
+}
+
+for (const tab of document.querySelectorAll<HTMLButtonElement>('#tabs button')) {
+  tab.addEventListener('click', () => {
+    for (const other of document.querySelectorAll('#tabs button')) other.classList.toggle('on', other === tab);
+    byId('sim-view').hidden = tab.dataset['tab'] !== 'sim';
+    byId('thread-view').hidden = tab.dataset['tab'] !== 'threading';
+  });
+}
 
 const folded = new FoldedView(byId('canvas'), (t) => {
   foldValue.textContent = `${Math.round(t * 100)}%`;
@@ -44,6 +62,7 @@ function showLayers(): void {
 function show(r: RouteResult): void {
   current = r;
   drawFlat();
+  drawThreading();
   folded.setResult(r);
   renderBadge(byId('badge'), r.verification);
   renderSummary(byId('summary'), r);
