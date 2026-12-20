@@ -33,7 +33,34 @@ FetchContent_Declare(
   URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
-FetchContent_MakeAvailable(directional libigl json)
+FetchContent_Declare(
+  cdt
+  GIT_REPOSITORY https://github.com/artem-ogre/CDT.git
+  GIT_TAG 2.1.0
+  GIT_SHALLOW TRUE
+  SOURCE_SUBDIR no-cmake
+)
+set(CLIPPER2_UTILS OFF CACHE BOOL "" FORCE)
+set(CLIPPER2_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(CLIPPER2_TESTS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+  clipper2
+  GIT_REPOSITORY https://github.com/AngusJohnson/Clipper2.git
+  GIT_TAG Clipper2_2.0.1
+  GIT_SHALLOW TRUE
+  SOURCE_SUBDIR CPP
+)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(FAST_BUILD ON CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+  highs
+  GIT_REPOSITORY https://github.com/ERGO-Code/HiGHS.git
+  GIT_TAG v1.16.1
+  GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(directional libigl json cdt clipper2 highs)
 
 add_library(geometry_deps INTERFACE)
 # Eigen comes vendored inside Directional, the version it is tested against.
@@ -49,9 +76,15 @@ add_library(chitri
   src/router.cpp
   src/verify.cpp
   src/threading.cpp
+  src/freespace.cpp
+  src/homotopy.cpp
+  src/funnel.cpp
+  src/milp.cpp
 )
 target_include_directories(chitri PUBLIC include)
 target_link_libraries(chitri PUBLIC geometry_deps nlohmann_json::nlohmann_json)
+target_include_directories(chitri SYSTEM PRIVATE ${cdt_SOURCE_DIR}/CDT/include)
+target_link_libraries(chitri PRIVATE Clipper2 highs::highs)
 
 # KiCad footprint reader from chitos; part sizes come from the fab library copied into footprints/
 add_library(kicad STATIC third_party/kicad/kicad.cpp)
@@ -81,6 +114,10 @@ if(CHITRI_BUILD_TESTS)
     tests/footprint_test.cpp
     tests/space_test.cpp
     tests/threading_test.cpp
+    tests/freespace_test.cpp
+    tests/homotopy_test.cpp
+    tests/funnel_test.cpp
+    tests/milp_test.cpp
   )
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
 
