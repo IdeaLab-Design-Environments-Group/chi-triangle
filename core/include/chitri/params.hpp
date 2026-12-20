@@ -19,6 +19,7 @@ struct params {
     double pogoPitch{2.54};
     double pogoCornerInset{6.0};       // keep candidates this far from seam ends
     double pogoMaxAxisAngle{0.261799};  // 15 deg: max closing-motion angle off the pin axis
+    double pogoPinSetback{1.5};         // pin distance from its seam, on the pin tile
     double pogoReach{4.0};              // max distance from a pogo end to a hole it links to
 
     // field and lanes

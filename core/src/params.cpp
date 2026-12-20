@@ -16,6 +16,7 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "pogoPitch", p.pogoPitch);
     visit(j, "pogoCornerInset", p.pogoCornerInset);
     visit(j, "pogoMaxAxisAngle", p.pogoMaxAxisAngle);
+    visit(j, "pogoPinSetback", p.pogoPinSetback);
     visit(j, "pogoReach", p.pogoReach);
     visit(j, "subdivisions", p.subdivisions);
     visit(j, "hingeAlignWeight", p.hingeAlignWeight);

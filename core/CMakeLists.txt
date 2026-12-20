@@ -73,3 +73,9 @@ if(CHITRI_BUILD_TESTS)
   include(GoogleTest)
   gtest_discover_tests(chitri_tests)
 endif()
+
+# pogo, field, lanes and graph construction
+target_sources(chitri PRIVATE src/pogo.cpp)
+if(CHITRI_BUILD_TESTS)
+  target_sources(chitri_tests PRIVATE tests/pogo_test.cpp)
+endif()
