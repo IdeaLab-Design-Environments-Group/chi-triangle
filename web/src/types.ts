@@ -51,6 +51,7 @@ export interface Hole {
   face: number;
   pos: Vec2;
   net: NetName | null;
+  through: boolean;  // the cable goes through, not just over it
 }
 
 export interface HingeSlot {

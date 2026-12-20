@@ -69,10 +69,10 @@ function drawLanes(g: Element, r: RouteResult): void {
 
 function drawHoles(g: Element, r: RouteResult, layers: Layers): void {
   for (const h of r.holes) {
-    if (h.net === null && !layers.freeHoles) continue;
+    if (!h.through && !layers.freeHoles) continue;
     el('circle', {
       cx: h.pos[0], cy: h.pos[1], r: 0.5,
-      fill: h.net === null ? 'none' : '#30343a', stroke: h.net === null ? IDLE_COLOR : 'none', 'stroke-width': 0.15,
+      fill: h.through ? '#30343a' : 'none', stroke: h.through ? 'none' : IDLE_COLOR, 'stroke-width': 0.15,
     }, g);
   }
   if (!layers.slots) return;

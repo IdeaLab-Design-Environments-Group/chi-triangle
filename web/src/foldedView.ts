@@ -3,12 +3,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
 import { facePose } from './fold';
-import { easeToward, insetTriangle, magnetOffset, ribbon, stadium } from './geometry';
-import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
+import { easeToward, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, wireChains } from './geometry';
+import type { Face, Housing, PogoConnector, RouteResult, Segment, Vec2, Vec3 } from './types';
 
 const TILE_THICK = 1.5;
 const TILE_GAP = 0.8;
-const WIRE_WIDTH = 0.6;
+const WIRE_RADIUS = 0.4;  // insulated wire, just under the 1.0 mm hole
+const WIRE_BEND = 0.8;    // bend radius where a wire turns or drops through a hole
 const LIFT = 0.04;  // keeps coplanar layers from z-fighting
 const HOLE_RADIUS = 0.5;
 const LED_SIZE: readonly [number, number, number] = [3.2, 1.8, 0.9];
@@ -48,20 +49,19 @@ function prism(tri: readonly Vec2[], z0: number, z1: number, material: THREE.Mat
   return new THREE.Mesh(geo, material);
 }
 
-function quad(pts: readonly Vec2[], z: number, material: THREE.Material): THREE.Mesh {
-  const geo = new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(p[0], p[1], z)));
-  geo.setIndex([0, 1, 2, 0, 2, 3]);
-  geo.computeVertexNormals();
-  return new THREE.Mesh(geo, material);
-}
-
-// The wire passing through tile and tulle at a hole.
-function throughPin(pos: Vec2, mat: THREE.Material): THREE.Mesh {
-  const length = TILE_THICK + 2 * LIFT;
-  const pin = new THREE.Mesh(new THREE.CylinderGeometry(WIRE_WIDTH / 2, WIRE_WIDTH / 2, length, 10), mat);
-  pin.rotation.x = Math.PI / 2;
-  pin.position.set(pos[0], pos[1], TILE_THICK / 2);
-  return pin;
+// One wire as a round tube with rounded bends and a ball on each end to close it.
+function tube(path: readonly Vec3[], mat: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const pts = roundCorners(path, WIRE_BEND, 6).map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+  const curve = new THREE.CurvePath<THREE.Vector3>();
+  for (let i = 1; i < pts.length; i++) curve.add(new THREE.LineCurve3(pts[i - 1]!, pts[i]!));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 2), WIRE_RADIUS, 10, false), mat));
+  for (const end of [pts[0]!, pts[pts.length - 1]!]) {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(WIRE_RADIUS, 10, 8), mat);
+    ball.position.copy(end);
+    g.add(ball);
+  }
+  return g;
 }
 
 function poseMatrix(face: Face, t: number): THREE.Matrix4 {
@@ -81,6 +81,7 @@ export class FoldedView {
   private readonly controls: OrbitControls;
   private readonly content = new THREE.Group();
   private faceGroups: THREE.Group[] = [];
+  private readonly hingeCables = new THREE.Group();  // rebuilt every fold step
   private result: RouteResult | null = null;
   private fold = 0;
   private target = 1;
@@ -189,6 +190,32 @@ export class FoldedView {
       g.matrix.copy(poseMatrix(r.faces[i]!, this.fold));
       g.matrixWorldNeedsUpdate = true;
     });
+    this.addHingeCables(r);
+  }
+
+  // Cables crossing a hinge belong to neither face, so they are bent to the current fold.
+  private addHingeCables(r: RouteResult): void {
+    for (const o of [...this.hingeCables.children]) {
+      this.hingeCables.remove(o);
+      o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+    }
+    const levels = { top: TILE_THICK + WIRE_RADIUS, bottom: -WIRE_RADIUS };
+    const place = (a: Segment['a']): [Vec3, Vec3] => {
+      const m = poseMatrix(r.faces[a.face]!, this.fold);
+      const p = new THREE.Vector3(a.pos[0], a.pos[1], 0).applyMatrix4(m);
+      const n = new THREE.Vector3(0, 0, 1).transformDirection(m);
+      return [[p.x, p.y, p.z], [n.x, n.y, n.z]];
+    };
+    for (const net of r.nets) {
+      const mat = net.name === 'PWR' ? this.materials.pwr : this.materials.gnd;
+      for (const s of net.segments) {
+        if (s.kind !== 'hinge') continue;
+        const [ha, na] = place(s.a);
+        const [hb, nb] = place(s.b);
+        const level = s.side === 'bottom' ? levels.bottom : levels.top;
+        this.hingeCables.add(tube(hingeArc(ha, na, hb, nb, level, 8), mat));
+      }
+    }
   }
 
   private rebuild(): void {
@@ -198,6 +225,7 @@ export class FoldedView {
       this.content.remove(g);
       g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     }
+    if (this.hingeCables.parent === null) this.content.add(this.hingeCables);
     this.faceGroups = r.faces.map((f) => {
       const g = new THREE.Group();
       g.matrixAutoUpdate = false;
@@ -226,27 +254,19 @@ export class FoldedView {
   }
 
   private addWires(r: RouteResult): void {
+    const levels = { top: TILE_THICK + WIRE_RADIUS, bottom: -WIRE_RADIUS };
     for (const net of r.nets) {
       const mat = net.name === 'PWR' ? this.materials.pwr : this.materials.gnd;
-      for (const s of net.segments) {
-        if (s.kind === 'through') {
-          this.faceGroups[s.a.face]!.add(throughPin(s.a.pos, mat));
-          continue;
-        }
-        if (s.kind !== 'run' && s.kind !== 'pad') continue;
-        const strip = ribbon(s.a.pos, s.b.pos, WIRE_WIDTH);
-        if (strip === null) continue;
-        // top runs lie on the tile, bottom runs under the tulle
-        const z = s.side === 'bottom' ? -LIFT : TILE_THICK + LIFT;
-        this.faceGroups[s.a.face]!.add(quad(strip, z, mat));
-      }
+      r.faces.forEach((_, face) => {
+        for (const chain of wireChains(net.segments, face, levels)) this.faceGroups[face]!.add(tube(chain, mat));
+      });
     }
   }
 
   private addHoles(r: RouteResult): void {
     const geo = new THREE.CircleGeometry(HOLE_RADIUS, 16);
     for (const h of r.holes) {
-      if (h.net === null) continue;
+      if (!h.through) continue;
       const m = new THREE.Mesh(geo, this.materials.hole);
       m.position.set(h.pos[0], h.pos[1], TILE_THICK + LIFT / 2);
       this.faceGroups[h.face]!.add(m);
@@ -321,6 +341,13 @@ export class FoldedView {
         pin.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - length / 2);
         male.add(pin);
         const net = c.pinNets[k] ?? null;
+        if (net !== null) {
+          // the cable meets the pin tile's underside, then runs down the riser into the housing
+          const depth = Math.max(2 * WIRE_RADIUS, q.riser - MALE_HEIGHT);
+          this.faceGroups[c.male.face]!.add(
+            tube([[q.pin.pos[0], q.pin.pos[1], -WIRE_RADIUS], [q.pin.pos[0], q.pin.pos[1], -depth]], net === 'PWR' ? this.materials.pwr : this.materials.gnd),
+          );
+        }
         const pad = new THREE.Mesh(new THREE.CircleGeometry(POGO_RADIUS * 2, 16), net === null ? this.materials.gold : net === 'PWR' ? this.materials.pwr : this.materials.gnd);
         pad.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - LIFT);
         pad.rotation.x = Math.PI;

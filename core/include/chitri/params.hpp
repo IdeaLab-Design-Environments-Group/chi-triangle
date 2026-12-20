@@ -35,8 +35,8 @@ struct params {
     // field and lanes
     int subdivisions{4};            // midpoint subdivision rounds per face for the field mesh
     double hingeAlignWeight{1.0};   // soft alignment weight for faces touching a hinge
-    double wirePitch{2.5};          // lane spacing, and the shortest stitch between two holes
-    double maxStitch{9.0};          // longest stitch between two holes
+    double wirePitch{2.5};          // lane spacing, and the shortest cable run between two holes
+    double maxStitch{9.0};          // longest straight cable run between two holes
     double holeDiameter{1.0};
     double holeEdgeClearance{1.5};  // min distance from hole centre to tile edge
 

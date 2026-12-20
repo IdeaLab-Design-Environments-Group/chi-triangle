@@ -95,7 +95,7 @@ std::vector<int> node_nets(const solution& s)
 }
 
 // The net's tree split into chains between pads, branch points and leaves; each chain lists its
-// holes in the order the wire stitches through them.
+// holes in the order the cable passes them.
 json hole_paths(const routing_graph& g, const std::vector<int>& edges)
 {
     std::map<int, std::vector<int>> incident;  // node -> used edges
@@ -189,11 +189,18 @@ nlohmann::json result_json(const solution& s, const params& p)
     json faces = json::array();
     for (const face& f : b.net.faces) faces.push_back(face_json(f));
 
+    // a cable may lie over a hole; only the ones it goes through are drilled
+    std::vector<char> through_node(b.graph.nodes.size(), 0);
+    for (const auto& r : s.routes.nets)
+        for (const int e : r.edges)
+            if (b.graph.edges[e].kind == edge_kind::through) through_node[b.graph.edges[e].a] = 1;
     json holes = json::array();
     for (std::size_t i = 0; i < b.holes.size(); ++i) {
         const hole_site& h = b.holes[i];
         const int net = std::max(used[h.top_node], used[h.bottom_node]);
-        holes.push_back({{"id", i}, {"face", h.face}, {"pos", pt(h.pos)}, {"net", net_or_null(net, b.terminals)}});
+        const bool through = through_node[h.top_node] || through_node[h.bottom_node];
+        holes.push_back({{"id", i}, {"face", h.face}, {"pos", pt(h.pos)}, {"net", net_or_null(net, b.terminals)},
+                         {"through", through}});
     }
 
     json slots = json::array();

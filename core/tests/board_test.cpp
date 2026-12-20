@@ -81,9 +81,10 @@ TEST_F(BoardTest, RunsStayOnOneFaceAndSide)
         if (e.kind != edge_kind::run) continue;
         EXPECT_EQ(g.nodes[e.a].face, g.nodes[e.b].face);
         EXPECT_NE(e.side, chitri::layer_side::none);
-        // pogo ends take wires on either side of their tile
+        // pogo pins and pads sit on the inner side, so cables reach them from underneath
         for (const int v : {e.a, e.b})
-            if (g.nodes[v].kind != node_kind::pogo_end) EXPECT_EQ(g.nodes[v].side, e.side);
+            if (g.nodes[v].kind == node_kind::pogo_end) EXPECT_EQ(e.side, chitri::layer_side::bottom);
+            else EXPECT_EQ(g.nodes[v].side, e.side);
         if (g.nodes[e.a].kind == node_kind::hole && g.nodes[e.b].kind == node_kind::hole) {
             EXPECT_LE(e.length, p.maxStitch + 1e-9);
             EXPECT_GE(e.length, p.wirePitch - chitri::stitch_tolerance);

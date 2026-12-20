@@ -160,10 +160,10 @@ public:
             b_.graph.nodes[pad].folded = q.meet;
             add_edge(pin, pad, edge_kind::pogo, layer_side::none, 0, 0);
             b_.graph.edges.back().group = q.connector;
+            // pins and pads sit on the inner side, so cables reach them from underneath
             for (const int v : {pin, pad})
                 for (const int h : holes_near(b_.graph.nodes[v].face, b_.graph.nodes[v].pos, p_.pogoReach, 1))
-                    for (const layer_side side : {layer_side::top, layer_side::bottom})
-                        link_to_hole(v, b_.holes[h], side, edge_kind::run);
+                    link_to_hole(v, b_.holes[h], layer_side::bottom, edge_kind::run);
             b_.pogo_pin_nodes.push_back(pin);
             b_.pogo_pad_nodes.push_back(pad);
         }

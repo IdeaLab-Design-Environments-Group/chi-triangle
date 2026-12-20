@@ -1,4 +1,4 @@
-import type { Face, Vec2, Vec3 } from './types';
+import type { Face, Segment, Vec2, Vec3 } from './types';
 
 export type Tri = readonly [Vec2, Vec2, Vec2];
 
@@ -21,20 +21,117 @@ export function insetTriangle(tri: Tri, gap: number): Tri {
   return [shrink(a), shrink(b), shrink(c)];
 }
 
-// Flat strip of the given width along a->b, corners counter-clockwise.
-export function ribbon(a: Vec2, b: Vec2, width: number): readonly [Vec2, Vec2, Vec2, Vec2] | null {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy);
-  if (len === 0) return null;
-  const nx = (-dy / len) * (width / 2);
-  const ny = (dx / len) * (width / 2);
-  return [
-    [a[0] - nx, a[1] - ny],
-    [b[0] - nx, b[1] - ny],
-    [b[0] + nx, b[1] + ny],
-    [a[0] + nx, a[1] + ny],
-  ];
+export interface WireLevels {
+  top: number;     // wire axis height on the top side
+  bottom: number;  // wire axis height under the tulle
+}
+
+// A face's share of one net as continuous wires: top runs, the drop through each hole, bottom
+// runs. Each chain ends at a free end or at a junction of three or more.
+export function wireChains(segments: readonly Segment[], face: number, levels: WireLevels): Vec3[][] {
+  const points = new Map<string, Vec3>();
+  const adjacent = new Map<string, number[]>();
+  const edges: [string, string][] = [];
+  const node = (p: Vec2, z: number): string => {
+    const key = `${p[0].toFixed(6)},${p[1].toFixed(6)},${z}`;
+    if (!points.has(key)) {
+      points.set(key, [p[0], p[1], z]);
+      adjacent.set(key, []);
+    }
+    return key;
+  };
+  const link = (u: string, v: string): void => {
+    if (u === v) return;
+    adjacent.get(u)!.push(edges.length);
+    adjacent.get(v)!.push(edges.length);
+    edges.push([u, v]);
+  };
+  for (const s of segments) {
+    if (s.a.face !== face || s.b.face !== face) continue;
+    if (s.kind === 'through') link(node(s.a.pos, levels.top), node(s.a.pos, levels.bottom));
+    else if (s.kind === 'run' || s.kind === 'pad') {
+      const z = s.side === 'bottom' ? levels.bottom : levels.top;
+      link(node(s.a.pos, z), node(s.b.pos, z));
+    }
+  }
+
+  const used = new Array<boolean>(edges.length).fill(false);
+  const walk = (start: string, first: number): Vec3[] => {
+    const chain: Vec3[] = [points.get(start)!];
+    let at = start;
+    let e = first;
+    for (;;) {
+      used[e] = true;
+      const [u, v] = edges[e]!;
+      at = u === at ? v : u;
+      chain.push(points.get(at)!);
+      const next = adjacent.get(at)!;
+      if (next.length !== 2) return chain;
+      const other = next.find((i) => !used[i]);
+      if (other === undefined) return chain;
+      e = other;
+    }
+  };
+  const chains: Vec3[][] = [];
+  for (const [key, list] of adjacent)
+    if (list.length !== 2) for (const e of list) if (!used[e]) chains.push(walk(key, e));
+  for (let e = 0; e < edges.length; e++) if (!used[e]) chains.push(walk(edges[e]![0], e));
+  return chains;
+}
+
+// Polyline with each bend replaced by a quadratic arc of up to `radius`, sampled in `steps`.
+export function roundCorners(path: readonly Vec3[], radius: number, steps: number): Vec3[] {
+  if (path.length < 3) return [...path];
+  const sub = (p: Vec3, q: Vec3): Vec3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+  const len = (v: Vec3): number => Math.hypot(v[0], v[1], v[2]);
+  const out: Vec3[] = [path[0]!];
+  for (let i = 1; i < path.length - 1; i++) {
+    const p = path[i]!;
+    const back = sub(path[i - 1]!, p);
+    const ahead = sub(path[i + 1]!, p);
+    const lb = len(back);
+    const la = len(ahead);
+    const straight = (back[0] * ahead[0] + back[1] * ahead[1] + back[2] * ahead[2]) / (lb * la) < -1 + 1e-9;
+    // half of each leg at most, so neighbouring arcs never overlap
+    const r = Math.min(radius, lb / 2, la / 2);
+    if (straight || r <= 0) {
+      out.push(p);
+      continue;
+    }
+    const p1: Vec3 = [p[0] + (back[0] / lb) * r, p[1] + (back[1] / lb) * r, p[2] + (back[2] / lb) * r];
+    const p2: Vec3 = [p[0] + (ahead[0] / la) * r, p[1] + (ahead[1] / la) * r, p[2] + (ahead[2] / la) * r];
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      const w0 = (1 - t) * (1 - t);
+      const w1 = 2 * t * (1 - t);
+      const w2 = t * t;
+      out.push([w0 * p1[0] + w1 * p[0] + w2 * p2[0], w0 * p1[1] + w1 * p[1] + w2 * p2[1], w0 * p1[2] + w1 * p[2] + w2 * p2[2]]);
+    }
+  }
+  out.push(path[path.length - 1]!);
+  return out;
+}
+
+// Cable across a hinge: from hinge point ha on one face to hb on the other, held `level` off
+// each face along its normal (negative for the underside), turning with the fold.
+export function hingeArc(ha: Vec3, na: Vec3, hb: Vec3, nb: Vec3, level: number, steps: number): Vec3[] {
+  const dot = Math.max(-1, Math.min(1, na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2]));
+  const angle = Math.acos(dot);
+  const out: Vec3[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const t = k / steps;
+    // slerp between the two normals; plain lerp when they are parallel
+    const wa = angle < 1e-9 ? 1 - t : Math.sin((1 - t) * angle) / Math.sin(angle);
+    const wb = angle < 1e-9 ? t : Math.sin(t * angle) / Math.sin(angle);
+    const n: Vec3 = [wa * na[0] + wb * nb[0], wa * na[1] + wb * nb[1], wa * na[2] + wb * nb[2]];
+    const len = Math.hypot(n[0], n[1], n[2]);
+    out.push([
+      ha[0] + (hb[0] - ha[0]) * t + (level * n[0]) / len,
+      ha[1] + (hb[1] - ha[1]) * t + (level * n[1]) / len,
+      ha[2] + (hb[2] - ha[2]) * t + (level * n[2]) / len,
+    ]);
+  }
+  return out;
 }
 
 // kiri's fold easing: close a fixed share of the remaining gap each frame.

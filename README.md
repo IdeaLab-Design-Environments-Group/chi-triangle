@@ -1,6 +1,6 @@
 # chitriangle
 
-Prototype of field-priced wire and pogo routing on a tetrahedron net. The net is one large triangle split into a centre face and three flaps, with three hinges and three seams. The circuit is 12 LEDs (3 per face) and a battery on the centre face, wired as two nets, PWR and GND. The fabrication model is rigid tiles on tulle, with insulated wires stitched through holes and magnetic pogo connectors across the seams. A wire is a running stitch: it runs along the top of a tile, goes down through a hole, runs along the underside against the tulle, and comes back up through the next hole. Only the folded state has to be connected; nothing checks or constrains the flat state.
+Prototype of field-priced wire and pogo routing on a tetrahedron net. The net is one large triangle split into a centre face and three flaps, with three hinges and three seams. The circuit is 12 LEDs (3 per face) and a battery on the centre face, wired as two nets, PWR and GND. The fabrication model is rigid tiles on tulle, with insulated cables threaded through holes and magnetic pogo connectors across the seams. A cable is real wire (AWG), not a stitch: it lies on one side of the tiles and goes through a hole only to change side. Only the folded state has to be connected; nothing checks or constrains the flat state.
 
 - `core/`: C++ geometry and routing, plus the `route` CLI.
 - `web/`: TypeScript viewer (Vite, SVG flat view, three.js folded view).
@@ -45,11 +45,11 @@ Without the server the page loads `web/public/sample-result.json`, which is real
 
 | wPogo | verified | PathFinder iterations | connectors used | pogo edges (PWR/GND) | hinge crossings (PWR/GND) | throughs (PWR/GND) |
 |------:|:--------:|:---------------------:|:---------------:|:--------------------:|:-------------------------:|:------------------:|
-| 0.1   | yes      | 3                     | 3               | 3 / 3                | 5 / 4                     | 35 / 36            |
-| 20    | yes      | 2                     | 2               | 2 / 2                | 6 / 5                     | 36 / 37            |
-| 1000  | yes      | 2                     | 0               | 0 / 0                | 6 / 5                     | 43 / 42            |
+| 0.1   | yes      | 2                     | 2               | 2 / 0                | 5 / 6                     | 3 / 0              |
+| 20    | yes      | 2                     | 0               | 0 / 0                | 5 / 6                     | 0 / 0              |
+| 1000  | yes      | 2                     | 0               | 0 / 0                | 5 / 6                     | 0 / 0              |
 
-Each face gets about 210 holes and all four faces integrate without the fallback. Each hole costs `wThrough` (default 8 mm-equivalent), so the router takes fewer, longer stitches; the longest are 9 mm (`maxStitch`). Pads sit on top, so every wire between two pads passes an even number of holes, which sets a floor of about 70 holes. A full `route` run takes about 0.05 s.
+Each face gets about 210 holes and all four faces integrate without the fallback. Each pass through a hole costs `wThrough` (default 8 mm-equivalent). Pads sit on top and pogo pins underneath, so cables stay on top and go through only to reach a pogo pin: 0 to 3 holes per solve. A full `route` run takes about 0.05 s.
 
 ## Deviations from the brief
 
@@ -65,10 +65,10 @@ Each face gets about 210 holes and all four faces integrate without the fallback
   - **Fewer housings.** Opening a housing no net uses yet costs `wConnector` (default 10), so the second net takes a spare pin in a housing the first net already opened. After routing, `solve` drops the least-used housing and re-routes, keeping the drop only if the result still verifies and crosses the same seams. At low `wPogo` that leaves one housing per seam carrying both nets.
   - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`, `pogoStandoff`). No datasheet has been chosen yet.
 - **Lanes are contoured directly.** Lanes are integer level sets of the `integrate()` corner functions, contoured per triangle; `branched_isolines` is not used. Holes are the points where both functions are integers. The lattice fallback (aligned to the mean field direction) is implemented and tested, but it is not triggered at default params. `stats.fieldMethod` reports which one ran.
-- **Stitches join any two holes on a face from `wirePitch` to `maxStitch` apart**, not only lane neighbours. The `sin²(2θ)` field term makes off-lane stitches cost more. Integrated lane spacing is `wirePitch` only to within floating-point noise, so the minimum is `wirePitch − 0.05 mm`.
-- **The running stitch is enforced in the router's search state**, not by graph shape. At any node with a through edge, a wire that arrived along a stitch must pass through next, and one that just passed through may not pass back. Trees grow from nodes that already have their through edge, so branches keep the rule. The verifier checks it again on the result, along with pads being reached on top.
+- **Straight cable runs join any two holes on a face from `wirePitch` to `maxStitch` apart**, not only lane neighbours, and a cable may pass over a hole without going through. The `sin²(2θ)` field term makes off-lane runs cost more. Integrated lane spacing is `wirePitch` only to within floating-point noise, so the minimum is `wirePitch − 0.05 mm`.
+- **Cables, not running stitches.** The spec's rule that a wire flips side at every hole is dropped: wires are real cables, so a hole is used only to change side. Pads are reached on top, and pogo pins and pads only from underneath, since both sit on the inner side. The verifier checks the pad side.
 - **Hinge slots are one resource with a top and a bottom crossing.** Slot nodes link to holes on their own side within 1.5 × `wirePitch`. Pogo pins and pads take a wire on either side of their tile.
-- **`holePaths`** gives each net's tree as chains between pads and branch points, with each chain's hole ids in stitch order. A net is a tree, not a single path.
+- **`holePaths`** gives each net's tree as chains between pads and branch points, with each chain's hole ids in the order the cable passes them. A net is a tree, not a single path.
 - **Hinge slot positions** are the lane ends from both faces of a hinge, merged at least 0.8 × wirePitch apart and kept 2 mm from the hinge ends.
 - **Parts.** LEDs sit `ledInset` of the way from each face's centroid towards each corner, and the battery sits at the centre face's centroid. Each part is oriented along the local field. Pads link to holes on the top side only.
 - **Router node cost** is charged on entering a node: `(edge_cost + history) × (1 + presentFactor × other nets on that resource)`.

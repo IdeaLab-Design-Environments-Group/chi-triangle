@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, heightAbove, insetTriangle, magnetOffset, ribbon, stadium, toLocal } from '../src/geometry';
+import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains } from '../src/geometry';
 import { foldPoint } from '../src/fold';
-import type { Vec2 } from '../src/types';
+import type { Segment, Vec2, Vec3 } from '../src/types';
 import { sample } from './helpers';
 
 function distToLine(p: Vec2, a: Vec2, b: Vec2): number {
@@ -41,14 +41,103 @@ describe('insetTriangle', () => {
   });
 });
 
-describe('ribbon', () => {
-  it('is a quad of the given width around the segment', () => {
-    const q = ribbon([0, 0], [4, 0], 0.6);
-    expect(q).toEqual([[0, -0.3], [4, -0.3], [4, 0.3], [0, 0.3]]);
+const seg = (kind: Segment['kind'], a: Vec2, b: Vec2, side: Segment['side'], face = 0): Segment => ({
+  kind,
+  side,
+  a: { face, pos: a },
+  b: { face, pos: b },
+});
+const LEVELS = { top: 1.8, bottom: -0.3 };
+
+function samePoint(p: Vec3, q: Vec3): boolean {
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-9;
+}
+
+describe('wireChains', () => {
+  it('joins a stitch into one wire: along the top, down through the hole, along the bottom', () => {
+    // listed out of order and reversed, as the export may give them
+    const chains = wireChains(
+      [seg('run', [9, 0], [4, 0], 'bottom'), seg('through', [4, 0], [4, 0], null), seg('pad', [0, 0], [4, 0], 'top')],
+      0,
+      LEVELS,
+    );
+    expect(chains).toHaveLength(1);
+    const c = chains[0]!;
+    const forward: Vec3[] = [[0, 0, 1.8], [4, 0, 1.8], [4, 0, -0.3], [9, 0, -0.3]];
+    const want = samePoint(c[0]!, forward[0]!) ? forward : [...forward].reverse();
+    expect(c).toHaveLength(4);
+    c.forEach((p, i) => expect(samePoint(p, want[i]!)).toBe(true));
   });
 
-  it('returns null for a zero-length segment', () => {
-    expect(ribbon([1, 1], [1, 1], 0.6)).toBeNull();
+  it('splits at a branch so every chain ends at a junction or a free end', () => {
+    const chains = wireChains(
+      [seg('run', [0, 0], [5, 0], 'top'), seg('run', [5, 0], [9, 0], 'top'), seg('run', [5, 0], [5, 6], 'top')],
+      0,
+      LEVELS,
+    );
+    expect(chains).toHaveLength(3);
+    for (const c of chains) expect(c.some((p) => samePoint(p, [5, 0, 1.8]))).toBe(true);
+  });
+
+  it('keeps only its own face and skips hinge and pogo links', () => {
+    const chains = wireChains(
+      [seg('run', [0, 0], [5, 0], 'top', 1), seg('hinge', [0, 0], [1, 0], 'top'), seg('pogo', [0, 0], [0, 0], null)],
+      0,
+      LEVELS,
+    );
+    expect(chains).toEqual([]);
+  });
+});
+
+describe('roundCorners', () => {
+  const path: Vec3[] = [[0, 0, 0], [10, 0, 0], [10, 10, 0]];
+
+  it('keeps the ends and leaves straight paths alone', () => {
+    const r = roundCorners(path, 1, 6);
+    expect(samePoint(r[0]!, path[0]!)).toBe(true);
+    expect(samePoint(r[r.length - 1]!, path[2]!)).toBe(true);
+    expect(roundCorners([[0, 0, 0], [4, 0, 0], [9, 0, 0]], 1, 6)).toHaveLength(3);
+  });
+
+  it('replaces a sharp corner by an arc that stays within the radius of it', () => {
+    const r = roundCorners(path, 1, 6);
+    expect(r.some((p) => samePoint(p, [10, 0, 0]))).toBe(false);
+    for (const p of r.slice(1, -1)) expect(Math.hypot(p[0] - 10, p[1], p[2])).toBeLessThanOrEqual(1 + 1e-9);
+    // no turn sharper than the corner split into steps
+    for (let i = 1; i < r.length - 1; i++) {
+      const u = r[i]!.map((v, k) => v - r[i - 1]![k]!);
+      const w = r[i + 1]!.map((v, k) => v - r[i]![k]!);
+      const cos = (u[0]! * w[0]! + u[1]! * w[1]! + u[2]! * w[2]!) / (Math.hypot(...u) * Math.hypot(...w));
+      expect(cos).toBeGreaterThan(Math.cos(Math.PI / 2 / 3));
+    }
+  });
+
+  it('shrinks the arc on short legs so it never overshoots a neighbour', () => {
+    const r = roundCorners([[0, 0, 0], [0.4, 0, 0], [0.4, 5, 0]], 1, 6);
+    for (const p of r) expect(p[0]).toBeLessThanOrEqual(0.4 + 1e-9);
+    expect(r[1]![0]).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('hingeArc', () => {
+  const close = (p: Vec3, q: Vec3): void => p.forEach((v, i) => expect(v).toBeCloseTo(q[i]!, 9));
+
+  it('is straight across a flat hinge', () => {
+    const arc = hingeArc([0, 0, 0], [0, 0, 1], [0, 0, 0], [0, 0, 1], 1.9, 8);
+    for (const p of arc) close(p, [0, 0, 1.9]);
+  });
+
+  it('wraps around the hinge line at the cable level, ending on each face', () => {
+    const arc = hingeArc([0, 0, 0], [0, 0, 1], [0, 0, 0], [1, 0, 0], 1.9, 8);
+    close(arc[0]!, [0, 0, 1.9]);
+    close(arc[arc.length - 1]!, [1.9, 0, 0]);
+    for (const p of arc) expect(Math.hypot(...p)).toBeCloseTo(1.9, 9);
+  });
+
+  it('wraps on the inside for an underside cable', () => {
+    const arc = hingeArc([0, 0, 0], [0, 0, 1], [0, 0, 0], [1, 0, 0], -0.4, 8);
+    close(arc[0]!, [0, 0, -0.4]);
+    close(arc[arc.length - 1]!, [-0.4, 0, 0]);
   });
 });
 

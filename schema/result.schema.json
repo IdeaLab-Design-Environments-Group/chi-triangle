@@ -124,17 +124,18 @@
       }
     },
     "holes": {
-      "description": "Every hole candidate. net is set when a wire uses it",
+      "description": "Every hole candidate. net is set when a cable uses it; through when it goes through, not just over it",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "face", "pos", "net"],
+        "required": ["id", "face", "pos", "net", "through"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "integer", "minimum": 0 },
           "face": { "type": "integer", "minimum": 0 },
           "pos": { "$ref": "#/definitions/vec2" },
-          "net": { "$ref": "#/definitions/netOrNull" }
+          "net": { "$ref": "#/definitions/netOrNull" },
+          "through": { "type": "boolean" }
         }
       }
     },

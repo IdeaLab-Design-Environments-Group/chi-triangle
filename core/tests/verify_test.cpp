@@ -104,19 +104,16 @@ TEST(Verify, NoNetsIsOk)
     EXPECT_TRUE(v.nets.empty());
 }
 
-TEST(Verify, StitchThatSkipsAHoleIsRejected)
+TEST(Verify, CableMayLieOverAHoleOrGoThroughIt)
 {
     fx::stitch_ids id{};
     const auto pr = fx::stitch(id);
-    const auto good = all_edges_per_net(pr, {{id.pad_a, id.through1, id.bottom_run, id.through2, id.pad_b}});
-    EXPECT_TRUE(chitri::verify(pr.g, pr.terminals, good, close_tol).ok);
-
-    const auto skip = all_edges_per_net(pr, {{id.pad_a, id.top_run, id.pad_b}});
-    const auto v = chitri::verify(pr.g, pr.terminals, skip, close_tol);
-    EXPECT_FALSE(v.ok);
-    EXPECT_TRUE(v.nets[0].connected);
-    ASSERT_FALSE(v.messages.empty());
-    EXPECT_NE(v.messages[0].find("does not pass through"), std::string::npos) << v.messages[0];
+    const auto through = all_edges_per_net(pr, {{id.pad_a, id.through1, id.bottom_run, id.through2, id.pad_b}});
+    EXPECT_TRUE(chitri::verify(pr.g, pr.terminals, through, close_tol).ok);
+    const auto over = all_edges_per_net(pr, {{id.pad_a, id.top_run, id.pad_b}});
+    const auto v = chitri::verify(pr.g, pr.terminals, over, close_tol);
+    EXPECT_TRUE(v.ok);
+    EXPECT_TRUE(v.messages.empty());
 }
 
 TEST(Verify, PadReachedFromTheUndersideIsRejected)

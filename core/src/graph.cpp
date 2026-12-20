@@ -14,15 +14,4 @@ double edge_cost(const edge& e, const params& p)
     return cost;
 }
 
-std::vector<int> through_edges(const routing_graph& g)
-{
-    std::vector<int> out(g.nodes.size(), -1);
-    for (int i = 0; i < static_cast<int>(g.edges.size()); ++i)
-        if (g.edges[i].kind == edge_kind::through) {
-            out[g.edges[i].a] = i;
-            out[g.edges[i].b] = i;
-        }
-    return out;
-}
-
 }  // namespace chitri

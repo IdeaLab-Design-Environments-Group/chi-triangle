@@ -89,6 +89,27 @@ TEST_F(ExportTest, UsedHolesNamedByNet)
     EXPECT_EQ(nets, (std::set<std::string>{"PWR", "GND"}));
 }
 
+// A cable may lie over a hole it does not go through; only holes it goes through are drilled.
+TEST(ExportThrough, ThroughHolesMatchThroughSegments)
+{
+    // cheap pogo pulls cables under the tiles, so some go through
+    chitri::params p;
+    p.wPogo = 0.1;
+    const auto out = chitri::result_json(chitri::solve(p), p);
+    int segments = 0;
+    for (const auto& n : out["nets"])
+        for (const auto& seg : n["segments"]) segments += seg["kind"] == "through" ? 1 : 0;
+    ASSERT_GT(segments, 0);
+    int through = 0;
+    for (const auto& h : out["holes"]) {
+        ASSERT_TRUE(h["through"].is_boolean());
+        if (!h["through"].get<bool>()) continue;
+        ++through;
+        EXPECT_FALSE(h["net"].is_null());
+    }
+    EXPECT_EQ(through, segments);
+}
+
 TEST_F(ExportTest, VerificationAndStatsCopied)
 {
     EXPECT_EQ(j()["verification"]["ok"], s().check.ok);

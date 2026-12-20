@@ -174,8 +174,8 @@ inline problem pogo_pair(double gap)
     return pr;
 }
 
-// Pad a to pad b over two holes. The top run h1-h2 is cheap but skips both throughs; a running
-// stitch has to go down at h1, along the bottom, and up at h2.
+// Pad a to pad b over two holes: a short top run h1-h2, or down at h1, along the bottom and up
+// at h2.
 struct stitch_ids {
     int pa, pb, h1t, h1b, h2t, h2b;
     int pad_a, through1, top_run, bottom_run, through2, pad_b;
