@@ -13,7 +13,6 @@ namespace chitri {
 
 namespace {
 
-constexpr double parallel_tol = 1e-9;
 constexpr double placement_step = 0.25;  // mm between tried housing centres
 
 vec3 lift(const vec2& p) { return {p.x(), p.y(), 0}; }
@@ -43,7 +42,7 @@ vec3 hinge_velocity(const face& f, const vec3& x)
     return axis.cross(x - h0);
 }
 
-std::optional<pogo_pair> make_pair(const tet_net& net, int pin_face, int pin_side, int pad_face, double t,
+std::optional<pogo_pair> make_pair(const tet_net& net, int pin_face, int pad_face, int pad_side, double t,
                                    const params& p)
 {
     const face& pf = net.faces[pin_face];
@@ -51,16 +50,19 @@ std::optional<pogo_pair> make_pair(const tet_net& net, int pin_face, int pin_sid
     pogo_pair q;
     q.pin_face = pin_face;
     q.pad_face = pad_face;
-    q.pin = pf.side_point(pin_side, t) + p.pogoPinSetback * inward_normal(pf, pin_side);
-
-    const vec3 base = pf.to_folded(q.pin);
-    const vec3 axis = folded_normal(pf);
-    const vec3 qn = folded_normal(qf);
-    const double denom = qn.dot(axis);
-    if (std::abs(denom) < parallel_tol) return std::nullopt;
-    q.meet = base + axis * (qn.dot(qf.folded[0] - base) / denom);
-    q.pad = (qf.rotation.transpose() * (q.meet - qf.offset)).head<2>();
+    q.pad = qf.side_point(pad_side, t) + p.pogoPadSetback * inward_normal(qf, pad_side);
     if (!inside(qf, q.pad)) return std::nullopt;
+    q.meet = qf.to_folded(q.pad);
+
+    // pins come from the inner side and press straight down onto the pad
+    const vec3 axis = -folded_normal(qf);
+    q.base = q.meet + axis * p.pogoStandoff;
+    const vec3 pin_normal = folded_normal(pf);
+    q.riser = -pin_normal.dot(q.base - pf.folded[0]);
+    if (q.riser <= 0) return std::nullopt;
+    const vec3 foot = q.base + pin_normal * q.riser;
+    q.pin = (pf.rotation.transpose() * (foot - pf.offset)).head<2>();
+    if (!inside(pf, q.pin)) return std::nullopt;
 
     // the later flap closes the seam; take its motion relative to the fixed earlier one
     const face& moving = net.faces[std::max(pin_face, pad_face)];
@@ -70,14 +72,14 @@ std::optional<pogo_pair> make_pair(const tet_net& net, int pin_face, int pin_sid
     return q;
 }
 
-// Pins of a housing centred at distance `along` from the start of the pin face's seam side, if all pass.
-std::optional<std::vector<pogo_pair>> make_row(const tet_net& net, int pins, int pin_face, int pin_side,
-                                               int pad_face, double along, const params& p)
+// Pins of a housing centred at distance `along` from the start of the pad face's seam side, if all pass.
+std::optional<std::vector<pogo_pair>> make_row(const tet_net& net, int pins, int pin_face, int pad_face,
+                                               int pad_side, double along, const params& p)
 {
     std::vector<pogo_pair> row;
     for (int k = 0; k < pins; ++k) {
         const double t = (along + (k - (pins - 1) / 2.0) * p.pogoPitch) / net.edge_length;
-        auto q = make_pair(net, pin_face, pin_side, pad_face, t, p);
+        auto q = make_pair(net, pin_face, pad_face, pad_side, t, p);
         if (!q) return std::nullopt;
         row.push_back(*q);
     }
@@ -196,11 +198,11 @@ pogo_set pogo_candidates(const tet_net& net, const params& p)
         const double housing = pogo_housing_length(pins, p);
         const double lo = p.pogoCornerInset + housing / 2;
         const double hi = L - p.pogoCornerInset - housing / 2;
-        for (const auto& [pin_face, pin_side, pad_face] :
-             {std::tuple{sm.face_a, sm.side_a, sm.face_b}, std::tuple{sm.face_b, sm.side_b, sm.face_a}}) {
+        for (const auto& [pin_face, pad_face, pad_side] :
+             {std::tuple{sm.face_a, sm.face_b, sm.side_b}, std::tuple{sm.face_b, sm.face_a, sm.side_a}}) {
             option o;
             for (double along = lo; along <= hi + 1e-9; along += placement_step)
-                if (auto row = make_row(net, pins, pin_face, pin_side, pad_face, along, p)) {
+                if (auto row = make_row(net, pins, pin_face, pad_face, pad_side, along, p)) {
                     o.shapes.push_back(shape_of(s, *row, p));
                     o.rows.push_back(std::move(*row));
                 }

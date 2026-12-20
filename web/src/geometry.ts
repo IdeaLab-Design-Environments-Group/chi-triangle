@@ -1,4 +1,4 @@
-import type { Face, PogoPair, Vec2, Vec3 } from './types';
+import type { Face, Vec2, Vec3 } from './types';
 
 export type Tri = readonly [Vec2, Vec2, Vec2];
 
@@ -43,11 +43,6 @@ export function easeToward(current: number, target: number, rate: number): numbe
   return Math.abs(target - next) < SNAP ? target : next;
 }
 
-// Height above the pin tile, along its normal, where the pin tip meets its pad when folded.
-export function pinDepth(face: Face, pair: PogoPair): number {
-  return heightAbove(face, pair.pos3d);
-}
-
 // Rounded-end housing outline: two half-circles joined by straight sides, counter-clockwise.
 export function stadium(centre: Vec2, dir: Vec2, length: number, width: number, arcSegments = 8): Vec2[] {
   const r = width / 2;
@@ -72,9 +67,15 @@ export function magnetOffset(length: number, pins: number, pitch: number): numbe
   return row / 2 + (length - row) / 4;
 }
 
-// Signed height of a folded point above a face's top side.
-export function heightAbove(face: Face, p: Vec3): number {
+// A folded point in a face's own frame: flat x, y and height above its top side.
+export function toLocal(face: Face, p: Vec3): Vec3 {
   const r = face.rotation;
   const d = [0, 1, 2].map((i) => p[i]! - face.offset[i]!);
-  return r[0][2] * d[0]! + r[1][2] * d[1]! + r[2][2] * d[2]!;
+  const col = (j: 0 | 1 | 2): number => r[0][j] * d[0]! + r[1][j] * d[1]! + r[2][j] * d[2]!;
+  return [col(0), col(1), col(2)];
+}
+
+// Signed height of a folded point above a face's top side.
+export function heightAbove(face: Face, p: Vec3): number {
+  return toLocal(face, p)[2];
 }

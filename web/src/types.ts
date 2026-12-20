@@ -68,6 +68,8 @@ export interface PogoPair {
   pin: Anchor;
   pad: Anchor;
   pos3d: Vec3;
+  base3d: Vec3;
+  riser: number;
   axisAngle: number;
   net: NetName | null;
 }
@@ -87,6 +89,7 @@ export interface PogoConnector {
   length: number;
   width: number;
   magnetDiameter: number;
+  standoff: number;
   pairs: readonly number[];
   pinNets: readonly (NetName | null)[];
   used: boolean;
@@ -149,6 +152,7 @@ export interface RouteParams {
   wField: number;
   wHinge: number;
   wPogo: number;
+  wConnector: number;
   wirePitch: number;
   pogoPitch: number;
   pogoPins: SeamPins;

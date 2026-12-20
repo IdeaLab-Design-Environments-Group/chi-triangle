@@ -22,9 +22,10 @@ struct route_result {
 };
 
 // Each net grows as a tree, terminal by terminal. Node cost is (base + history) * present sharing;
-// rip up and reroute until no resource is shared or params::maxIterations is hit.
+// rip up and reroute until no resource is shared or params::maxIterations is hit. A pogo edge in a
+// housing no net uses yet also pays params::wConnector. Edges marked in disabled are never used.
 route_result route_nets(const routing_graph& g, const std::vector<terminal_set>& terminals,
-                        const params& p);
+                        const params& p, const std::vector<char>& disabled = {});
 
 }  // namespace chitri
 

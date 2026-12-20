@@ -14,6 +14,7 @@ const SPECS: readonly Spec[] = [
   { key: 'wField', min: 0, max: 10, step: 0.1 },
   { key: 'wHinge', min: 0, max: 30, step: 0.5 },
   { key: 'wPogo', min: 0, max: 60, step: 1 },
+  { key: 'wConnector', min: 0, max: 60, step: 1 },
   { key: 'wirePitch', min: 1, max: 6, step: 0.1 },
   { key: 'pogoPitch', min: 1, max: 6, step: 0.01 },
 ];
@@ -43,6 +44,7 @@ export function paramsFromResult(p: Record<string, number | readonly number[]>):
     wField: num(p.wField, 2),
     wHinge: num(p.wHinge, 5),
     wPogo: num(p.wPogo, 20),
+    wConnector: num(p.wConnector, 10),
     wirePitch: num(p.wirePitch, 2.5),
     pogoPitch: num(p.pogoPitch, 2.54),
     pogoPins: seamPins(p.pogoPins),
@@ -102,6 +104,7 @@ export class ParamsPanel {
       wField: get('wField'),
       wHinge: get('wHinge'),
       wPogo: get('wPogo'),
+      wConnector: get('wConnector'),
       wirePitch: get('wirePitch'),
       pogoPitch: get('pogoPitch'),
       pogoPins: [pins[0] ?? 2, pins[1] ?? 2, pins[2] ?? 2],

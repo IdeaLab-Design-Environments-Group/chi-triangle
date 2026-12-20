@@ -6,8 +6,9 @@
 #include "chitri/net.hpp"
 #include "chitri/params.hpp"
 
-// Magnetic pogo connectors across seams: a male housing of pins on one flap, a female housing
-// of pads on the other, closing only in the folded pose.
+// Magnetic pogo connectors across seams, closing only in the folded pose. The female housing
+// lies on one tile next to the seam. The male housing sits on a riser on the other tile, its face
+// parallel to the female one when folded, so pins press straight down onto their pads.
 namespace chitri {
 
 struct pogo_pair {
@@ -15,10 +16,12 @@ struct pogo_pair {
     int connector{};
     int index{};              // pin position in its connector, along male_dir
     int pin_face{};
-    vec2 pin{vec2::Zero()};   // flat, on pin_face
+    vec2 pin{vec2::Zero()};   // flat, on pin_face: foot of the riser under the pin
     int pad_face{};
-    vec2 pad{vec2::Zero()};   // flat, on pad_face, where the pin axis meets that face when folded
+    vec2 pad{vec2::Zero()};   // flat, on pad_face, params::pogoPadSetback from the seam
     vec3 meet{vec3::Zero()};  // pin tip on pad, folded
+    vec3 base{vec3::Zero()};  // pin root on the male housing face, folded; standoff above the pad
+    double riser{};           // pin root height above pin_face, on its inner side
     double axis_angle{};      // closing motion off the pin axis
 };
 
@@ -43,8 +46,8 @@ struct pogo_set {
 double pogo_housing_length(int pins, const params& p);
 
 // Seams are tiled with housings of params::pogoPins pins. Fold order: flap ids fold in
-// increasing order, so a seam closes when its later flap swings onto the earlier one. Both
-// orientations are tried; a connector is dropped if any pin is off-axis by more than
+// increasing order, so a seam closes when its later flap swings onto the earlier one. Pins run
+// along the pad tile's normal. Both orientations are tried; a connector is dropped if any pin is off-axis by more than
 // params::pogoMaxAxisAngle or misses the other tile, since the housing is rigid, or if either
 // housing comes within params::pogoConnectorGap of one already placed.
 pogo_set pogo_candidates(const tet_net& net, const params& p);

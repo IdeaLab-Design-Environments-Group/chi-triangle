@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, heightAbove, insetTriangle, magnetOffset, pinDepth, ribbon, stadium } from '../src/geometry';
+import { easeToward, heightAbove, insetTriangle, magnetOffset, ribbon, stadium, toLocal } from '../src/geometry';
 import { foldPoint } from '../src/fold';
 import type { Vec2 } from '../src/types';
 import { sample } from './helpers';
@@ -71,12 +71,29 @@ describe('easeToward', () => {
   });
 });
 
-describe('pinDepth', () => {
-  it('puts the pin tip on its pad when folded', () => {
-    for (const p of sample.pogoPairs) {
-      const face = sample.faces[p.pin.face]!;
-      const tip = foldPoint(face, p.pin.pos, 1, pinDepth(face, p));
-      p.pos3d.forEach((v, i) => expect(Math.abs(v - tip[i]!)).toBeLessThan(1e-9));
+describe('toLocal', () => {
+  it('inverts a face pose, lift included', () => {
+    for (const f of sample.faces) {
+      for (const z of [-2.5, 0, 1.5]) {
+        const p = f.flat[1];
+        const q = toLocal(f, foldPoint(f, p, 1, z));
+        expect(q[0]).toBeCloseTo(p[0], 9);
+        expect(q[1]).toBeCloseTo(p[1], 9);
+        expect(q[2]).toBeCloseTo(z, 9);
+      }
+    }
+  });
+
+  it('puts each pin root standoff under its pad tile and over its riser foot', () => {
+    for (const q of sample.pogoPairs) {
+      const c = sample.pogoConnectors[q.connector]!;
+      const onPad = toLocal(sample.faces[q.pad.face]!, q.base3d);
+      expect(onPad[0]).toBeCloseTo(q.pad.pos[0], 9);
+      expect(onPad[1]).toBeCloseTo(q.pad.pos[1], 9);
+      expect(onPad[2]).toBeCloseTo(-c.standoff, 9);
+      const onPin = toLocal(sample.faces[q.pin.face]!, q.base3d);
+      expect(onPin[0]).toBeCloseTo(q.pin.pos[0], 9);
+      expect(onPin[2]).toBeCloseTo(-q.riser, 9);
     }
   });
 });

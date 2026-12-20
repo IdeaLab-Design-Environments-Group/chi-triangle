@@ -157,4 +157,32 @@ TEST(RouteNets, StitchWithoutUndersideRunCannotConnect)
     for (const int e : res.nets[0].edges) EXPECT_NE(e, id.top_run);
 }
 
+TEST(RouteNets, SecondNetJoinsAnOpenConnector)
+{
+    fx::connector_ids id{};
+    const auto pr = fx::two_connectors(id);
+    chitri::params p;
+    p.wPogo = 1;
+    p.wConnector = 0;
+    auto gnd = chitri::route_nets(pr.g, pr.terminals, p).nets[1].edges;
+    EXPECT_NE(std::find(gnd.begin(), gnd.end(), id.gnd_pin1), gnd.end());
+
+    p.wConnector = 10;
+    gnd = chitri::route_nets(pr.g, pr.terminals, p).nets[1].edges;
+    EXPECT_NE(std::find(gnd.begin(), gnd.end(), id.gnd_pin0), gnd.end());
+    EXPECT_EQ(std::find(gnd.begin(), gnd.end(), id.gnd_pin1), gnd.end());
+}
+
+TEST(RouteNets, DisabledEdgesAreNeverUsed)
+{
+    fx::connector_ids id{};
+    const auto pr = fx::two_connectors(id);
+    std::vector<char> disabled(pr.g.edges.size(), 0);
+    disabled[id.gnd_pin1] = 1;
+    const auto res = chitri::route_nets(pr.g, pr.terminals, chitri::params{}, disabled);
+    const auto& gnd = res.nets[1].edges;
+    EXPECT_EQ(std::find(gnd.begin(), gnd.end(), id.gnd_pin1), gnd.end());
+    EXPECT_NE(std::find(gnd.begin(), gnd.end(), id.gnd_pin0), gnd.end());
+}
+
 }  // namespace

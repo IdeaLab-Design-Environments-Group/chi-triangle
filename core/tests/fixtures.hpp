@@ -207,6 +207,33 @@ inline problem stitch(stitch_ids& id)
     return pr;
 }
 
+// PWR can only cross on connector 0. GND crosses more cheaply on connector 1, or on a spare pin
+// of connector 0 plus a 3 mm run.
+struct connector_ids {
+    int pwr_pin, gnd_pin0, gnd_pin1;
+};
+
+inline problem two_connectors(connector_ids& id)
+{
+    problem pr;
+    auto& g = pr.g;
+    const int a1 = add_node(g);
+    const int b1 = add_node(g);
+    const int a2 = add_node(g);
+    const int b2 = add_node(g);
+    const int x = add_node(g);
+    const auto pogo = [&](int a, int b, int group) {
+        g.edges.push_back(edge{a, b, edge_kind::pogo, layer_side::none, 0, 0, group});
+        return static_cast<int>(g.edges.size()) - 1;
+    };
+    id.pwr_pin = pogo(a1, b1, 0);
+    id.gnd_pin0 = pogo(a2, x, 0);
+    add_edge(g, x, b2, edge_kind::run, 3);
+    id.gnd_pin1 = pogo(a2, b2, 1);
+    pr.terminals = {{"PWR", {a1, b1}}, {"GND", {a2, b2}}};
+    return pr;
+}
+
 }  // namespace chitri::fixtures
 
 #endif  // CHITRI_TESTS_FIXTURES_HPP

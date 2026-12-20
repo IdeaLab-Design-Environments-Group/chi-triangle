@@ -100,44 +100,64 @@ TEST(Pogo, ConnectorKeptOnlyIfEveryPinPasses)
     EXPECT_EQ(pins, set.pairs.size());
 }
 
-TEST(Pogo, PinAndPadMeetWhenFolded)
+// Like a test clip: the male housing faces the pad tile, and pins press straight down onto pads.
+TEST(Pogo, PinPressesStraightOntoItsPad)
 {
     const chitri::params p;
     const auto net = chitri::make_tet_net(p.L);
-    for (const auto& q : chitri::pogo_candidates(net, p).pairs) {
+    const auto set = chitri::pogo_candidates(net, p);
+    ASSERT_FALSE(set.pairs.empty());
+    for (const auto& q : set.pairs) {
         const auto& pin_face = net.faces[q.pin_face];
         const auto& pad_face = net.faces[q.pad_face];
         EXPECT_NEAR((pad_face.to_folded(q.pad) - q.meet).norm(), 0, 1e-9);
-        const chitri::vec3 tip = q.meet - pin_face.to_folded(q.pin);
-        EXPECT_NEAR(tip.normalized().cross(chitri::folded_normal(pin_face)).norm(), 0, 1e-9);
+        const chitri::vec3 axis = q.base - q.meet;
+        EXPECT_NEAR(axis.norm(), p.pogoStandoff, 1e-9);
+        // along the pad tile's normal, on its inner (tulle) side
+        EXPECT_NEAR(axis.normalized().dot(-chitri::folded_normal(pad_face)), 1, 1e-9);
+        // the riser stands on the pin tile's inner side, from q.pin up to the housing face
+        EXPECT_GT(q.riser, 0);
+        EXPECT_NEAR((pin_face.to_folded(q.pin) - q.riser * chitri::folded_normal(pin_face) - q.base).norm(), 0, 1e-9);
         EXPECT_TRUE(inside(pad_face, q.pad));
         EXPECT_TRUE(inside(pin_face, q.pin));
     }
 }
 
-TEST(Pogo, MaleHousingOnLaterFlapAtSetback)
+TEST(Pogo, FemaleHousingLiesNextToItsSeam)
 {
     const chitri::params p;
     const auto net = chitri::make_tet_net(p.L);
     const auto set = chitri::pogo_candidates(net, p);
+    ASSERT_FALSE(set.connectors.empty());
+    EXPECT_GE(p.pogoPadSetback, p.pogoHousingWidth / 2);  // the housing stays on its tile
     for (const auto& c : set.connectors) {
-        EXPECT_GT(c.pin_face, c.pad_face);
         const auto& s = net.seams[c.seam];
-        const int side = c.pin_face == s.face_a ? s.side_a : s.side_b;
-        EXPECT_NEAR(dist_to_side(net.faces[c.pin_face], side, c.male_centre), p.pogoPinSetback, 1e-9);
-        // the housing stays on its tile
-        EXPECT_GE(p.pogoPinSetback, p.pogoHousingWidth / 2);
+        const int side = c.pad_face == s.face_a ? s.side_a : s.side_b;
+        EXPECT_NEAR(dist_to_side(net.faces[c.pad_face], side, c.female_centre), p.pogoPadSetback, 1e-9);
+        EXPECT_TRUE(inside(net.faces[c.pin_face], c.male_centre));
     }
 }
 
-TEST(Pogo, TighterAngleLimitKeepsFewerConnectors)
+// The closing flap turns about a hinge in its own plane, so its pads move along its normal:
+// straight onto fixed pins. Pins riding on the closing flap sweep sideways and are rejected.
+TEST(Pogo, PadsOnTheClosingFlapMeetFixedPinsHeadOn)
 {
     chitri::params p;
     const auto net = chitri::make_tet_net(p.L);
-    const auto loose = chitri::pogo_candidates(net, p).connectors.size();
-    p.pogoMaxAxisAngle = 10 * M_PI / 180;
-    const auto tight = chitri::pogo_candidates(net, p).connectors.size();
-    EXPECT_LT(tight, loose);
+    const auto set = chitri::pogo_candidates(net, p);
+    ASSERT_FALSE(set.pairs.empty());
+    for (const auto& q : set.pairs) {
+        EXPECT_GT(q.pad_face, q.pin_face);
+        EXPECT_LT(q.axis_angle, 1e-6);
+    }
+    p.pogoMaxAxisAngle = M_PI / 2;
+    bool reversed = false;
+    for (const auto& q : chitri::pogo_candidates(net, p).pairs)
+        if (q.pad_face < q.pin_face) {
+            reversed = true;
+            EXPECT_GT(q.axis_angle, 60 * M_PI / 180);
+        }
+    EXPECT_TRUE(reversed);
 }
 
 TEST(Pogo, CoversPointsInsideHousingOnly)
@@ -223,15 +243,11 @@ TEST(PogoOverlap, NoTwoHousingsShareTileArea)
 
 namespace {
 
-// Female housings land setback / cos(dihedral) from the seam, so on each flap they share the
-// apex corner with the other seam's male housing; 3.5 mm wide housings leave room for both.
-TEST(PogoPlacement, EverySeamGetsAConnectorWhenHousingsAreNarrow)
+TEST(PogoPlacement, EverySeamGetsAConnectorForAnyPinCount)
 {
     for (const int pins : {2, 3, 4, 5}) {
         chitri::params p;
         p.pogoPins = {pins, pins, pins};
-        p.pogoHousingWidth = 3.5;
-        p.pogoPinSetback = 2.25;
         const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
         for (int s = 0; s < 3; ++s) {
             const bool found = std::any_of(set.connectors.begin(), set.connectors.end(),
@@ -239,19 +255,6 @@ TEST(PogoPlacement, EverySeamGetsAConnectorWhenHousingsAreNarrow)
             EXPECT_TRUE(found) << pins << " pins, seam " << s;
         }
     }
-}
-
-}  // namespace
-
-namespace {
-
-TEST(PogoPlacement, WideHousingsCanLeaveASeamEmpty)
-{
-    chitri::params p;
-    p.pogoPins = {5, 5, 5};
-    const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
-    EXPECT_FALSE(set.connectors.empty());
-    EXPECT_LT(set.connectors.size(), 3u);
 }
 
 }  // namespace

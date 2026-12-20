@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
-import { facePose, foldPoint } from './fold';
-import { easeToward, heightAbove, insetTriangle, magnetOffset, pinDepth, ribbon, stadium } from './geometry';
+import { facePose } from './fold';
+import { easeToward, insetTriangle, magnetOffset, ribbon, stadium } from './geometry';
 import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
 
 const TILE_THICK = 1.5;
@@ -52,10 +53,6 @@ function quad(pts: readonly Vec2[], z: number, material: THREE.Material): THREE.
   geo.setIndex([0, 1, 2, 0, 2, 3]);
   geo.computeVertexNormals();
   return new THREE.Mesh(geo, material);
-}
-
-function foldedPoint(face: Face, p: Vec2): readonly [number, number, number] {
-  return foldPoint(face, p, 1);
 }
 
 // The wire passing through tile and tulle at a hole.
@@ -109,6 +106,7 @@ export class FoldedView {
     gold: new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.3, metalness: 0.8 }),
     magnet: new THREE.MeshStandardMaterial({ color: MAGNET, roughness: 0.25, metalness: 0.9 }),
     battery: standard(BATTERY, 0.35),
+    riser: seeThrough(standard(TILE, 0.6), 0.55),
   };
 
   constructor(private readonly host: HTMLElement, private readonly onFold: (t: number) => void) {
@@ -282,50 +280,62 @@ export class FoldedView {
   }
 
   // Housing on the given side of its tile: +1 on top of the tile, -1 under the tulle.
-  private addHousing(c: PogoConnector, h: Housing, side: number, height: number, mat: THREE.Material, pitch: number): number {
+  // Housing between heights back and face in a face's frame, magnets flush on its face.
+  private housing(c: PogoConnector, h: Housing, back: number, face: number, mat: THREE.Material, pitch: number): THREE.Group {
+    const group = new THREE.Group();
     const shape = new THREE.Shape(stadium(h.pos, h.dir, c.length, c.width).map((p) => new THREE.Vector2(p[0], p[1])));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
-    const base = side > 0 ? TILE_THICK : -height;
-    geo.translate(0, 0, base);
-    const g = this.faceGroups[h.face]!;
-    g.add(new THREE.Mesh(geo, mat));
-    const face = side > 0 ? TILE_THICK + height : -height;
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: Math.abs(face - back), bevelEnabled: false });
+    geo.translate(0, 0, Math.min(back, face));
+    group.add(new THREE.Mesh(geo, mat));
+    const out = Math.sign(face - back);
     const m = magnetOffset(c.length, c.pins, pitch);
     for (const end of [-1, 1]) {
       const disc = new THREE.CylinderGeometry(c.magnetDiameter / 2, c.magnetDiameter / 2, MAGNET_PROUD, 24);
       disc.rotateX(Math.PI / 2);
       const mesh = new THREE.Mesh(disc, this.materials.magnet);
-      mesh.position.set(h.pos[0] + h.dir[0] * m * end, h.pos[1] + h.dir[1] * m * end, face + (side * MAGNET_PROUD) / 2);
-      g.add(mesh);
+      mesh.position.set(h.pos[0] + h.dir[0] * m * end, h.pos[1] + h.dir[1] * m * end, face + (out * MAGNET_PROUD) / 2);
+      group.add(mesh);
     }
-    return face;
+    return group;
   }
 
-  // Only populated connectors are built; each housing faces the tile it mates with.
+  // Female housing under the closing tile; male housing on a riser on the other tile, parallel
+  // to the female one, its pins pressing straight down. Only populated connectors are built.
   private addPogos(r: RouteResult): void {
     const pitch = typeof r.params.pogoPitch === 'number' ? r.params.pogoPitch : 2.54;
     for (const c of r.pogoConnectors) {
       if (!c.used) continue;
-      const pinFace = r.faces[c.male.face]!;
       const padFace = r.faces[c.female.face]!;
-      const first = r.pogoPairs[c.pairs[0]!]!;
-      const maleSide = Math.sign(pinDepth(pinFace, first));
-      const femaleSide = Math.sign(heightAbove(padFace, foldedPoint(pinFace, first.pin.pos)));
-      const maleFace = this.addHousing(c, c.male, maleSide, MALE_HEIGHT, this.materials.housing, pitch);
-      const femaleFace = this.addHousing(c, c.female, femaleSide, FEMALE_HEIGHT, this.materials.housingFemale, pitch);
+      const pinFace = r.faces[c.male.face]!;
+      const female = this.housing(c, c.female, 0, -FEMALE_HEIGHT, this.materials.housingFemale, pitch);
+      this.faceGroups[c.female.face]!.add(female);
+
+      // the male side is modelled in the pad tile's frame, then carried rigidly by the pin tile
+      const padToPin = poseMatrix(pinFace, 1).invert().multiply(poseMatrix(padFace, 1));
+      const male = this.housing(c, c.female, -c.standoff - MALE_HEIGHT, -c.standoff, this.materials.housing, pitch);
       c.pairs.forEach((id, k) => {
-        const p = r.pogoPairs[id]!;
-        const tip = pinDepth(pinFace, p);
-        // spring pin from the housing face to where it meets its pad when folded
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(POGO_RADIUS, POGO_RADIUS, Math.abs(tip - maleFace), 12), this.materials.gold);
+        const q = r.pogoPairs[id]!;
+        const length = c.standoff - FEMALE_HEIGHT;
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(POGO_RADIUS, POGO_RADIUS, length, 12), this.materials.gold);
         pin.rotation.x = Math.PI / 2;
-        pin.position.set(p.pin.pos[0], p.pin.pos[1], (tip + maleFace) / 2);
-        this.faceGroups[c.male.face]!.add(pin);
+        pin.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - length / 2);
+        male.add(pin);
         const net = c.pinNets[k] ?? null;
         const pad = new THREE.Mesh(new THREE.CircleGeometry(POGO_RADIUS * 2, 16), net === null ? this.materials.gold : net === 'PWR' ? this.materials.pwr : this.materials.gnd);
-        pad.position.set(p.pad.pos[0], p.pad.pos[1], femaleFace + femaleSide * LIFT);
-        this.faceGroups[c.female.face]!.add(pad);
+        pad.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - LIFT);
+        pad.rotation.x = Math.PI;
+        female.add(pad);
       });
+      male.matrixAutoUpdate = false;
+      male.matrix.copy(padToPin);
+      this.faceGroups[c.male.face]!.add(male);
+
+      // riser: from the pin tile's underside up to the male housing's back
+      const back = stadium(c.female.pos, c.female.dir, c.length, c.width).map((p) =>
+        new THREE.Vector3(p[0], p[1], -c.standoff - MALE_HEIGHT).applyMatrix4(padToPin),
+      );
+      const foot = back.map((v) => new THREE.Vector3(v.x, v.y, 0));
+      this.faceGroups[c.male.face]!.add(new THREE.Mesh(new ConvexGeometry([...back, ...foot]), this.materials.riser));
     }
   }
 }

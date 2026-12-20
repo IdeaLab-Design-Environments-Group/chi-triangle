@@ -159,6 +159,7 @@ public:
             b_.graph.nodes[pin].folded = q.meet;
             b_.graph.nodes[pad].folded = q.meet;
             add_edge(pin, pad, edge_kind::pogo, layer_side::none, 0, 0);
+            b_.graph.edges.back().group = q.connector;
             for (const int v : {pin, pad})
                 for (const int h : holes_near(b_.graph.nodes[v].face, b_.graph.nodes[v].pos, p_.pogoReach, 1))
                     for (const layer_side side : {layer_side::top, layer_side::bottom})

@@ -63,7 +63,13 @@ TEST_F(ExportTest, CountsMatchTheSolution)
     for (const auto& c : j()["pogoConnectors"]) {
         EXPECT_EQ(c["pairs"].size(), c["pins"].get<std::size_t>());
         EXPECT_EQ(c["pinNets"].size(), c["pins"].get<std::size_t>());
-        for (const auto& id : c["pairs"]) EXPECT_EQ(j()["pogoPairs"][id.get<std::size_t>()]["connector"], c["id"]);
+        EXPECT_GT(c["standoff"].get<double>(), 0.0);
+        for (const auto& id : c["pairs"]) {
+            const auto& q = j()["pogoPairs"][id.get<std::size_t>()];
+            EXPECT_EQ(q["connector"], c["id"]);
+            EXPECT_EQ(q["base3d"].size(), 3u);
+            EXPECT_GT(q["riser"].get<double>(), 0.0);
+        }
     }
     EXPECT_EQ(j()["components"].size(), 13u);
     ASSERT_EQ(j()["nets"].size(), 2u);

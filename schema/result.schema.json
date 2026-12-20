@@ -154,11 +154,11 @@
       }
     },
     "pogoPairs": {
-      "description": "Every accepted pogo candidate. pin and pad meet at pos3d when folded",
+      "description": "Every accepted pogo candidate. The pin presses straight onto its pad at pos3d when folded",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "seam", "connector", "index", "pin", "pad", "pos3d", "axisAngle", "net"],
+        "required": ["id", "seam", "connector", "index", "pin", "pad", "pos3d", "base3d", "riser", "axisAngle", "net"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "integer", "minimum": 0 },
@@ -168,6 +168,8 @@
           "pin": { "$ref": "#/definitions/anchor" },
           "pad": { "$ref": "#/definitions/anchor" },
           "pos3d": { "$ref": "#/definitions/vec3" },
+          "base3d": { "description": "Pin root on the male housing face, folded", "$ref": "#/definitions/vec3" },
+          "riser": { "description": "Pin root height above the pin tile, on its inner side, mm", "type": "number" },
           "axisAngle": { "description": "Closing motion angle off the pin axis", "type": "number" },
           "net": { "$ref": "#/definitions/netOrNull" }
         }
@@ -178,7 +180,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "seam", "pins", "male", "female", "length", "width", "magnetDiameter", "pairs", "pinNets", "used"],
+        "required": ["id", "seam", "pins", "male", "female", "length", "width", "magnetDiameter", "standoff", "pairs", "pinNets", "used"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "integer", "minimum": 0 },
@@ -189,6 +191,7 @@
           "length": { "type": "number" },
           "width": { "type": "number" },
           "magnetDiameter": { "type": "number" },
+          "standoff": { "description": "Male housing face to pad tile surface, mm", "type": "number" },
           "pairs": { "description": "pogoPairs ids in pin order", "type": "array", "items": { "type": "integer", "minimum": 0 } },
           "pinNets": { "type": "array", "items": { "$ref": "#/definitions/netOrNull" } },
           "used": { "type": "boolean" }

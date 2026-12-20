@@ -47,6 +47,13 @@ struct congestion {
     std::vector<int> occupancy;  // nets using each resource
     std::vector<double> history;
     double present_factor{};
+    std::vector<int> group_users;  // nets using each connector housing
+};
+
+struct edge_costs {
+    std::vector<double> base;
+    std::vector<char> disabled;
+    double open_group{};  // extra cost of a pogo edge in a housing nobody uses yet
 };
 
 // Search state per node: how the wire arrived. At a node with a through edge, a wire that came
@@ -74,9 +81,10 @@ struct state_space {
 
 // One net's tree: Dijkstra from the whole tree to the nearest unreached terminal, repeated.
 // Every hole node already in the tree has its through edge, so new paths may leave it freely.
-std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const std::vector<double>& base,
+std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const edge_costs& costs,
                             const std::vector<int>& through, const congestion& c, const std::vector<int>& terminals)
 {
+    std::vector<char> tree_groups(c.group_users.size(), 0);
     const int n = static_cast<int>(g.nodes.size());
     std::vector<int> edges;
     if (terminals.empty()) return edges;
@@ -116,9 +124,12 @@ std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const 
                 break;
             }
             for (const arc& a : adj[v]) {
-                if (!states.allowed(v, how, a.edge)) continue;
+                if (!states.allowed(v, how, a.edge) || costs.disabled[a.edge]) continue;
                 const int r = g.nodes[a.to].resource;
-                const double cost = (base[a.edge] + c.history[r]) * (1 + c.present_factor * c.occupancy[r]);
+                const int grp = g.edges[a.edge].group;
+                const bool opens = grp >= 0 && c.group_users[grp] == 0 && !tree_groups[grp];
+                const double base = costs.base[a.edge] + (opens ? costs.open_group : 0);
+                const double cost = (base + c.history[r]) * (1 + c.present_factor * c.occupancy[r]);
                 const int st = state_space::id(a.to, states.entering(a.to, a.edge));
                 if (d + cost < dist[st]) {
                     dist[st] = d + cost;
@@ -134,6 +145,7 @@ std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const 
         for (int st = found; via_edge[st] >= 0; st = via_state[st]) {
             in_tree[state_space::node(st)] = 1;
             if (std::find(edges.begin(), edges.end(), via_edge[st]) == edges.end()) edges.push_back(via_edge[st]);
+            if (const int grp = g.edges[via_edge[st]].group; grp >= 0) tree_groups[grp] = 1;
         }
         unreached = 0;
         for (int v = 0; v < n; ++v)
@@ -158,14 +170,30 @@ std::vector<int> resources_used(const routing_graph& g, const std::vector<int>& 
 
 }  // namespace
 
+std::vector<int> groups_used(const routing_graph& g, const std::vector<int>& edges)
+{
+    std::vector<int> out;
+    for (const int i : edges)
+        if (g.edges[i].group >= 0) out.push_back(g.edges[i].group);
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
 route_result route_nets(const routing_graph& g, const std::vector<terminal_set>& terminals,
-                        const params& p)
+                        const params& p, const std::vector<char>& disabled)
 {
     check_graph(g, terminals);
     const adjacency adj = build_adjacency(g);
     const std::vector<int> through = through_edges(g);
-    std::vector<double> base(g.edges.size());
-    for (std::size_t i = 0; i < g.edges.size(); ++i) base[i] = edge_cost(g.edges[i], p);
+    edge_costs costs;
+    costs.base.resize(g.edges.size());
+    for (std::size_t i = 0; i < g.edges.size(); ++i) costs.base[i] = edge_cost(g.edges[i], p);
+    costs.disabled = disabled;
+    costs.disabled.resize(g.edges.size(), 0);
+    costs.open_group = p.wConnector;
+    int group_count = 0;
+    for (const edge& e : g.edges) group_count = std::max(group_count, e.group + 1);
 
     route_result result;
     for (const terminal_set& t : terminals) result.nets.push_back({t.net, {}});
@@ -174,15 +202,20 @@ route_result route_nets(const routing_graph& g, const std::vector<terminal_set>&
     c.occupancy.assign(g.resource_count, 0);
     c.history.assign(g.resource_count, 0.0);
     c.present_factor = p.presentFactorStart;
+    c.group_users.assign(group_count, 0);
     std::vector<std::vector<int>> used(terminals.size());
+    std::vector<std::vector<int>> groups(terminals.size());
 
     for (int it = 1; it <= std::max(1, p.maxIterations); ++it) {
         result.iterations = it;
         for (std::size_t i = 0; i < terminals.size(); ++i) {
             for (const int r : used[i]) --c.occupancy[r];
-            result.nets[i].edges = route_tree(g, adj, base, through, c, terminals[i].nodes);
+            for (const int grp : groups[i]) --c.group_users[grp];
+            result.nets[i].edges = route_tree(g, adj, costs, through, c, terminals[i].nodes);
             used[i] = resources_used(g, result.nets[i].edges, terminals[i].nodes);
+            groups[i] = groups_used(g, result.nets[i].edges);
             for (const int r : used[i]) ++c.occupancy[r];
+            for (const int grp : groups[i]) ++c.group_users[grp];
         }
 
         bool shared = false;

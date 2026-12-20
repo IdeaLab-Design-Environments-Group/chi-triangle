@@ -82,4 +82,18 @@ TEST(Solve, VerifierCatchesCutWire)
     EXPECT_LT(v.nets[0].reached, v.nets[0].terminals);
 }
 
+// Each net crosses a seam on one pin, so one housing per crossed seam can carry both nets.
+TEST(Solve, CheapPogoStillUsesFewConnectors)
+{
+    for (const int pins : {2, 5}) {
+        chitri::params p;
+        p.wPogo = 0;
+        p.pogoPins = {pins, pins, pins};
+        const auto s = chitri::solve(p);
+        expect_verified(s);
+        EXPECT_GT(total(s, chitri::edge_kind::pogo), 0);
+        EXPECT_LE(chitri::connectors_used(s).size(), 3u) << pins << " pins";
+    }
+}
+
 }  // namespace

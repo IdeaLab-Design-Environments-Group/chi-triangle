@@ -16,7 +16,8 @@ struct params {
     double wField{2.0};   // misalignment penalty factor on run length
     double wHinge{5.0};   // mm-equivalent cost per hinge crossing
     double wPogo{20.0};   // mm-equivalent cost per pogo edge
-    double wThrough{0.5};  // mm-equivalent cost per pass through a hole
+    double wThrough{8.0};  // mm-equivalent cost per pass through a hole
+    double wConnector{10.0};  // mm-equivalent cost per connector housing put to use
 
     // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
     std::array<int, 3> pogoPins{2, 2, 2};  // pins per connector on each seam, 2 to 5
@@ -27,7 +28,8 @@ struct params {
     double pogoConnectorGap{1.0};          // min space between housings on one seam
     double pogoCornerInset{6.0};           // keep housings this far from seam ends
     double pogoMaxAxisAngle{0.261799};     // 15 deg: max closing-motion angle off the pin axis
-    double pogoPinSetback{3.0};            // pin row distance from its seam, on the pin tile
+    double pogoPadSetback{3.0};            // pad row distance from its seam, on the pad tile
+    double pogoStandoff{2.5};              // male housing face to pad tile surface
     double pogoReach{5.0};                 // max distance from a pogo end to a hole it links to
 
     // field and lanes

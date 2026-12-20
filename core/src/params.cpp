@@ -16,6 +16,7 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "wHinge", p.wHinge);
     visit(j, "wPogo", p.wPogo);
     visit(j, "wThrough", p.wThrough);
+    visit(j, "wConnector", p.wConnector);
     visit(j, "pogoPins", p.pogoPins);
     visit(j, "pogoPitch", p.pogoPitch);
     visit(j, "pogoHousingEnd", p.pogoHousingEnd);
@@ -24,7 +25,8 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "pogoConnectorGap", p.pogoConnectorGap);
     visit(j, "pogoCornerInset", p.pogoCornerInset);
     visit(j, "pogoMaxAxisAngle", p.pogoMaxAxisAngle);
-    visit(j, "pogoPinSetback", p.pogoPinSetback);
+    visit(j, "pogoPadSetback", p.pogoPadSetback);
+    visit(j, "pogoStandoff", p.pogoStandoff);
     visit(j, "pogoReach", p.pogoReach);
     visit(j, "subdivisions", p.subdivisions);
     visit(j, "hingeAlignWeight", p.hingeAlignWeight);

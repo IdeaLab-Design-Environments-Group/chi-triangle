@@ -214,6 +214,8 @@ nlohmann::json result_json(const solution& s, const params& p)
                          {"pin", anchor(q.pin_face, q.pin)},
                          {"pad", anchor(q.pad_face, q.pad)},
                          {"pos3d", pt(q.meet)},
+                         {"base3d", pt(q.base)},
+                         {"riser", q.riser},
                          {"axisAngle", q.axis_angle},
                          {"net", net_or_null(net, b.terminals)}});
     }
@@ -233,6 +235,7 @@ nlohmann::json result_json(const solution& s, const params& p)
                               {"length", c.length},
                               {"width", p.pogoHousingWidth},
                               {"magnetDiameter", p.pogoMagnetDiameter},
+                              {"standoff", p.pogoStandoff},
                               {"pairs", c.pairs},
                               {"pinNets", net_per_pin},
                               {"used", populated}});

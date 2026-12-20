@@ -20,7 +20,8 @@ describe('debounce', () => {
 
 describe('paramsFromResult', () => {
   it('picks the six tunable keys and fills defaults', () => {
-    expect(paramsFromResult({ L: 80, wirePitch: 3 })).toMatchObject({ L: 80, wirePitch: 3, wHinge: 5 });
+    expect(paramsFromResult({ L: 80, wirePitch: 3 })).toMatchObject({ L: 80, wirePitch: 3, wHinge: 5, wConnector: 10 });
+    expect(paramsFromResult({ wConnector: 12 }).wConnector).toBe(12);
   });
 });
 

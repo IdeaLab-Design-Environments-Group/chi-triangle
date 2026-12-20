@@ -32,6 +32,7 @@ struct edge {
     layer_side side{layer_side::none};  // runs and pad links only
     double length{};                     // flat length, 0 for throughs and hinge crossings
     double field_angle{};                // angle to the nearest field direction, runs only
+    int group{-1};                       // pogo edges: the connector housing they belong to
 };
 
 struct routing_graph {
@@ -46,7 +47,7 @@ struct terminal_set {
 };
 
 // length * (1 + wField sin^2(2 theta)), plus wHinge per hinge crossing, wPogo per pogo edge and
-// wThrough per pass through a hole
+// wThrough per pass through a hole. The router adds wConnector on opening a housing.
 double edge_cost(const edge& e, const params& p);
 
 // Per node, its through edge or -1. A wire reaching such a node along any other edge must pass

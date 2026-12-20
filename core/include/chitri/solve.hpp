@@ -5,6 +5,8 @@
 #include "chitri/router.hpp"
 #include "chitri/verify.hpp"
 
+#include <vector>
+
 // Steps 1 to 7 in one call.
 namespace chitri {
 
@@ -17,10 +19,15 @@ struct solution {
     verification check;
 };
 
+// Routes, then drops connectors one at a time (fewest pins used first) and re-routes, keeping
+// each drop that still verifies and crosses the same seams.
 solution solve(const params& p);
 
 // Edges of a kind used by a net's route.
 int count_edges(const solution& s, int net, edge_kind kind);
+
+// Connector housings used by any net, ascending.
+std::vector<int> connectors_used(const solution& s);
 
 }  // namespace chitri
 
