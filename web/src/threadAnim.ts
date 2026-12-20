@@ -8,7 +8,7 @@ export interface Levels {
 }
 
 // A cable's centreline in the folded pose: along its side on each face, straight down or up
-// through each hole, and across each pogo joint.
+// through each hole. A cable ends at a pogo pin; the next starts at the pad the pin presses on.
 export function cablePoints(c: ThreadCable, faces: readonly Face[], levels: Levels): Vec3[] {
   const pts: Vec3[] = [];
   let level = levels.top;
@@ -33,8 +33,6 @@ export function cablePoints(c: ThreadCable, faces: readonly Face[], levels: Leve
       push(at(s.at.face, s.at.pos, level));
     } else if (s.action === 'pass') {
       level = level === levels.top ? levels.bottom : levels.top;
-      push(at(s.at.face, s.at.pos, level));
-    } else if (s.action === 'pogo') {
       push(at(s.at.face, s.at.pos, level));
     }
   });

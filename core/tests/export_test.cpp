@@ -92,7 +92,7 @@ TEST_F(ExportTest, UsedHolesNamedByNet)
     EXPECT_EQ(nets, (std::set<std::string>{"PWR", "GND"}));
 }
 
-// Threading steps cover each net's cables once, pad to pad, starting at the battery.
+// Threading steps cover each net's cables once, solder point to solder point, starting at the battery.
 TEST_F(ExportTest, ThreadingCoversEveryCableFromTheBattery)
 {
     ASSERT_EQ(j()["threading"].size(), 2u);
@@ -113,7 +113,10 @@ TEST_F(ExportTest, ThreadingCoversEveryCableFromTheBattery)
                 EXPECT_TRUE(st["at"]["face"].is_number_integer());
             }
         }
-        EXPECT_EQ(moves, j()["nets"][n]["segments"].size());
+        // pogo contacts join cables; no cable goes through one
+        std::size_t contacts = 0;
+        for (const auto& seg : j()["nets"][n]["segments"]) contacts += seg["kind"] == "pogo" ? 1 : 0;
+        EXPECT_EQ(moves + contacts, j()["nets"][n]["segments"].size());
         EXPECT_NEAR(length, j()["nets"][n]["length"].get<double>(), 1e-9);
     }
 }

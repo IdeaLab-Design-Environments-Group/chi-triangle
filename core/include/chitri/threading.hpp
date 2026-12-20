@@ -14,7 +14,6 @@ enum class thread_action {
     solder,  // fix the cable end at a pad
     lay,     // lay the cable along a face to the next node
     pass,    // pull the cable through a hole to the other side
-    pogo,    // cross a joint on a pogo pin
     end      // cable stops at a node that is not a pad
 };
 
@@ -26,6 +25,8 @@ struct thread_step {
     double length{};
 };
 
+// A cable runs between solder points: pads, and the two ends of each pogo contact. Pogo pins join
+// cables electrically; no cable passes through one.
 struct cable_plan {
     std::vector<thread_step> steps;  // begins with solder, ends with solder or end
     double length{};

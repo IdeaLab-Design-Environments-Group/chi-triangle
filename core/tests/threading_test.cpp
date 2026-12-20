@@ -78,14 +78,28 @@ TEST(PlanThreading, ChainSplitsAtEveryPad)
     EXPECT_EQ(plan.cables[1].steps.front().node, b);
 }
 
-TEST(PlanThreading, PogoEdgeIsAPinCrossing)
+// A cable never passes through a pogo pin: it is soldered to the male pin, and the next cable
+// starts soldered to the female pad the pin presses on.
+TEST(PlanThreading, PogoPinEndsOneCableAndItsPadStartsTheNext)
 {
-    fx::connector_ids id{};
-    const auto pr = fx::two_connectors(id);
-    const auto plan = chitri::plan_threading(pr.g, pr.terminals[0], {"PWR", {id.pwr_pin}});
-    ASSERT_EQ(plan.cables.size(), 1u);
-    EXPECT_EQ(actions(plan.cables[0]),
-              (std::vector<thread_action>{thread_action::solder, thread_action::pogo, thread_action::solder}));
+    chitri::routing_graph g;
+    const int a = fx::add_node(g);
+    const int pin_r = g.resource_count;
+    const int p = fx::add_node(g, pin_r);
+    const int q = fx::add_node(g, pin_r);
+    const int b = fx::add_node(g);
+    g.nodes[p].kind = g.nodes[q].kind = chitri::node_kind::pogo_end;
+    fx::add_edge(g, a, p, chitri::edge_kind::run, 2);
+    fx::add_edge(g, p, q, chitri::edge_kind::pogo, 0);
+    fx::add_edge(g, q, b, chitri::edge_kind::run, 3);
+    const auto plan = chitri::plan_threading(g, {"SIG", {a, b}}, {"SIG", {0, 1, 2}});
+    ASSERT_EQ(plan.cables.size(), 2u);
+    using A = thread_action;
+    EXPECT_EQ(actions(plan.cables[0]), (std::vector<A>{A::solder, A::lay, A::solder}));
+    EXPECT_EQ(plan.cables[0].steps.back().node, p);
+    EXPECT_EQ(plan.cables[1].steps.front().node, q);
+    EXPECT_EQ(plan.cables[1].steps.back().node, b);
+    EXPECT_NEAR(plan.cables[0].length + plan.cables[1].length, 5.0, 1e-12);
 }
 
 TEST(PlanThreading, EmptyRouteHasNoCables)

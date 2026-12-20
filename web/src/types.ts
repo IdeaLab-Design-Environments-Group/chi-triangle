@@ -122,7 +122,7 @@ export interface Net {
 }
 
 export interface ThreadStep {
-  action: 'solder' | 'lay' | 'pass' | 'pogo' | 'end';
+  action: 'solder' | 'lay' | 'pass' | 'end';
   label: string;
   at: Anchor;
   side: Side | null;

@@ -35917,7 +35917,7 @@
      ]
     },
     {
-     "length": 29.291301971629057,
+     "length": 14.622283502191308,
      "steps": [
       {
        "action": "solder",
@@ -35972,7 +35972,25 @@
        "side": "bottom"
       },
       {
-       "action": "pogo",
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         48.657266856103746,
+         26.36023530983408
+        ]
+       },
+       "label": "hinge 1 pin 1 (male)",
+       "length": 0.0,
+       "side": "bottom"
+      }
+     ]
+    },
+    {
+     "length": 14.669018469437749,
+     "steps": [
+      {
+       "action": "solder",
        "at": {
         "face": 1,
         "pos": [
@@ -35982,7 +36000,7 @@
        },
        "label": "hinge 1 pin 1 (female)",
        "length": 0.0,
-       "side": null
+       "side": "bottom"
       },
       {
        "action": "lay",
@@ -36127,7 +36145,7 @@
      ]
     },
     {
-     "length": 35.4178662945237,
+     "length": 20.650196463337416,
      "steps": [
       {
        "action": "solder",
@@ -36182,7 +36200,25 @@
        "side": "bottom"
       },
       {
-       "action": "pogo",
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         31.499999999999993,
+         3.357022603955137
+        ]
+       },
+       "label": "seam 1 pin 1 (male)",
+       "length": 0.0,
+       "side": "bottom"
+      }
+     ]
+    },
+    {
+     "length": 14.76766983118628,
+     "steps": [
+      {
+       "action": "solder",
        "at": {
         "face": 2,
         "pos": [
@@ -36192,7 +36228,7 @@
        },
        "label": "seam 1 pin 1 (female)",
        "length": 0.0,
-       "side": null
+       "side": "bottom"
       },
       {
        "action": "lay",
@@ -36337,7 +36373,7 @@
      ]
     },
     {
-     "length": 35.417866294523684,
+     "length": 20.65019646333742,
      "steps": [
       {
        "action": "solder",
@@ -36392,7 +36428,25 @@
        "side": "bottom"
       },
       {
-       "action": "pogo",
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         101.34273314389625,
+         25.60128891723224
+        ]
+       },
+       "label": "seam 2 pin 1 (male)",
+       "length": 0.0,
+       "side": "bottom"
+      }
+     ]
+    },
+    {
+     "length": 14.767669831186264,
+     "steps": [
+      {
+       "action": "solder",
        "at": {
         "face": 3,
         "pos": [
@@ -36402,7 +36456,7 @@
        },
        "label": "seam 2 pin 1 (female)",
        "length": 0.0,
-       "side": null
+       "side": "bottom"
       },
       {
        "action": "lay",
@@ -36814,7 +36868,7 @@
      ]
     },
     {
-     "length": 39.6173834051912,
+     "length": 20.437384557853136,
      "steps": [
       {
        "action": "solder",
@@ -36869,7 +36923,25 @@
        "side": "bottom"
       },
       {
-       "action": "pogo",
+       "action": "solder",
+       "at": {
+        "face": 0,
+        "pos": [
+         47.38726685610375,
+         28.55993983544655
+        ]
+       },
+       "label": "hinge 1 pin 2 (male)",
+       "length": 0.0,
+       "side": "bottom"
+      }
+     ]
+    },
+    {
+     "length": 19.179998847338062,
+     "steps": [
+      {
+       "action": "solder",
        "at": {
         "face": 1,
         "pos": [
@@ -36879,7 +36951,7 @@
        },
        "label": "hinge 1 pin 2 (female)",
        "length": 0.0,
-       "side": null
+       "side": "bottom"
       },
       {
        "action": "lay",
@@ -37128,7 +37200,7 @@
      ]
     },
     {
-     "length": 39.18093955325365,
+     "length": 20.256506238152937,
      "steps": [
       {
        "action": "solder",
@@ -37183,7 +37255,25 @@
        "side": "bottom"
       },
       {
-       "action": "pogo",
+       "action": "solder",
+       "at": {
+        "face": 1,
+        "pos": [
+         28.96,
+         3.3570226039551443
+        ]
+       },
+       "label": "seam 1 pin 2 (male)",
+       "length": 0.0,
+       "side": "bottom"
+      }
+     ]
+    },
+    {
+     "length": 18.924433315100714,
+     "steps": [
+      {
+       "action": "solder",
        "at": {
         "face": 2,
         "pos": [
@@ -37193,7 +37283,7 @@
        },
        "label": "seam 1 pin 2 (female)",
        "length": 0.0,
-       "side": null
+       "side": "bottom"
       },
       {
        "action": "lay",
@@ -37442,7 +37532,7 @@
      ]
     },
     {
-     "length": 59.67684069778465,
+     "length": 40.75240738268397,
      "steps": [
       {
        "action": "solder",
@@ -37549,7 +37639,25 @@
        "side": "bottom"
       },
       {
-       "action": "pogo",
+       "action": "solder",
+       "at": {
+        "face": 2,
+        "pos": [
+         102.61273314389624,
+         23.401584391619764
+        ]
+       },
+       "label": "seam 2 pin 2 (male)",
+       "length": 0.0,
+       "side": "bottom"
+      }
+     ]
+    },
+    {
+     "length": 18.92443331510068,
+     "steps": [
+      {
+       "action": "solder",
        "at": {
         "face": 3,
         "pos": [
@@ -37559,7 +37667,7 @@
        },
        "label": "seam 2 pin 2 (female)",
        "length": 0.0,
-       "side": null
+       "side": "bottom"
       },
       {
        "action": "lay",

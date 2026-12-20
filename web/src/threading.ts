@@ -8,25 +8,16 @@ export function stepText(s: ThreadStep): string {
     case 'solder': return `solder to ${s.label}`;
     case 'lay': return `lay ${s.side === 'bottom' ? 'underneath' : 'on top'} to ${s.label}, ${s.length.toFixed(1)} mm`;
     case 'pass': return `pull through to ${s.label}`;
-    case 'pogo': return `cross on ${s.label}`;
     case 'end': return `tie off at ${s.label}`;
   }
 }
 
-// The cable's points on each face; a pogo crossing jumps to another face, so it starts a new piece.
-export function cablePath(c: ThreadCable): Vec2[][] {
-  const pieces: Vec2[][] = [];
-  let piece: Vec2[] = [];
-  for (const s of c.steps) {
-    if (s.action === 'pogo' && piece.length > 0) {
-      pieces.push(piece);
-      piece = [];
-    }
-    const last = piece[piece.length - 1];
-    if (last === undefined || last[0] !== s.at.pos[0] || last[1] !== s.at.pos[1]) piece = [...piece, s.at.pos];
-  }
-  if (piece.length > 0) pieces.push(piece);
-  return pieces;
+// The points a cable visits on its face; a pass through a hole stays at the same point.
+export function cablePath(c: ThreadCable): Vec2[] {
+  return c.steps.reduce<Vec2[]>((path, s) => {
+    const last = path[path.length - 1];
+    return last !== undefined && last[0] === s.at.pos[0] && last[1] === s.at.pos[1] ? path : [...path, s.at.pos];
+  }, []);
 }
 
 export interface Selection {
@@ -38,11 +29,10 @@ function drawHighlight(root: HTMLElement, net: NetName, cable: ThreadCable): voi
   const g = root.querySelector('svg > g');
   if (g === null) return;
   el('rect', { x: -1e3, y: -1e3, width: 2e3, height: 2e3, fill: '#fff', 'fill-opacity': 0.6 }, g);
-  for (const piece of cablePath(cable))
-    el('polyline', {
-      points: piece.map(([x, y]) => `${x},${y}`).join(' '),
-      fill: 'none', stroke: NET_COLOR[net], 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-    }, g);
+  el('polyline', {
+    points: cablePath(cable).map(([x, y]) => `${x},${y}`).join(' '),
+    fill: 'none', stroke: NET_COLOR[net], 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+  }, g);
   const ends = [cable.steps[0], cable.steps[cable.steps.length - 1]];
   ends.forEach((s, i) => {
     if (s === undefined) return;

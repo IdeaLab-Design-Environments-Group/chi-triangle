@@ -254,7 +254,7 @@
                     "required": ["action", "label", "at", "side", "length"],
                     "additionalProperties": false,
                     "properties": {
-                      "action": { "type": "string", "enum": ["solder", "lay", "pass", "pogo", "end"] },
+                      "action": { "type": "string", "enum": ["solder", "lay", "pass", "end"] },
                       "label": { "type": "string" },
                       "at": { "$ref": "#/definitions/anchor" },
                       "side": { "oneOf": [{ "$ref": "#/definitions/side" }, { "type": "null" }] },
