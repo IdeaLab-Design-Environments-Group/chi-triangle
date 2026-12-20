@@ -288,8 +288,12 @@ public:
             const node& a = g.nodes[e.a];
             const node& c = g.nodes[e.b];
             std::vector<space_key> keys;
+            // cables converge on neighbouring pins of a housing; leave the last stretch free
+            const auto free_end = [&](const node& n) {
+                return n.kind == node_kind::pogo_end ? pin_fan_pitches * p_.pogoPitch : -1.0;
+            };
             if (e.kind == edge_kind::run || e.kind == edge_kind::pad)
-                keys = face_space(a.face, e.side, a.pos, c.pos, p_.cableDiameter);
+                keys = face_space(a.face, e.side, a.pos, c.pos, p_.cableDiameter, free_end(a), free_end(c));
             else if (e.kind == edge_kind::inside)
                 keys = inside_space(a.folded, c.folded, p_.cableDiameter);
             for (const space_key& k : keys)
@@ -340,8 +344,10 @@ std::vector<part> place_parts(const tet_net& net, const std::vector<face_field>&
         const vec2 c = centroid(f);
         for (int k = 0; k < 3; ++k) {
             const vec2 pos = c + p.ledInset * (f.flat[k] - c);
+            // across the line to the corner, so neither pad faces into the corner
+            const vec2 radial = (f.flat[k] - c).normalized();
             parts.push_back(make_part("D" + std::to_string(f.id) + std::to_string(k), part_kind::led, f.id, pos,
-                                      field_u(fields[f.id], pos), lib.led));
+                                      vec2(-radial.y(), radial.x()), lib.led));
         }
     }
     const face& centre = net.faces[0];
@@ -368,11 +374,9 @@ board build_board(const params& p)
 
     graph_builder g{b, b.params};
     g.add_holes();
-    g.add_slots();
     g.add_pogos();
     g.add_parts();
     g.add_runs();
-    g.add_inside();
     g.add_space();
     return b;
 }

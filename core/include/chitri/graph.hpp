@@ -55,8 +55,8 @@ double edge_cost(const edge& e, const params& p);
 // Cables a terminal pad can take, or -1 for no limit (not a pad).
 int cable_limit(const node& n, const params& p);
 
-// Per node, its through edge or -1. A cable reaching such a node along any other edge passes
-// through there: holes are where a cable bends, locked in the tile.
+// Per node, the edge that locks a cable there, or -1: a hole's through edge, a pogo end's pogo
+// edge. A cable reaching such a node along any other edge must take that edge.
 std::vector<int> through_edges(const routing_graph& g);
 
 }  // namespace chitri

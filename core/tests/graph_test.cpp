@@ -44,4 +44,16 @@ TEST(EdgeCost, HingeAndPogoAddFixedCost)
     EXPECT_NEAR(chitri::edge_cost(edge{0, 1, edge_kind::through, {}, 0, 0}, p), 0.5, 1e-12);
 }
 
+// Holes and pogo pins both lock a cable, each by its own crossing edge.
+TEST(ThroughEdges, PogoEndsAreLockedByTheirPogoEdge)
+{
+    chitri::routing_graph g;
+    g.nodes.resize(4);
+    g.nodes[2].kind = g.nodes[3].kind = chitri::node_kind::pogo_end;
+    g.edges.push_back(chitri::edge{0, 1, chitri::edge_kind::through, chitri::layer_side::none, 0, 0});
+    g.edges.push_back(chitri::edge{2, 3, chitri::edge_kind::pogo, chitri::layer_side::none, 0, 0});
+    g.edges.push_back(chitri::edge{1, 2, chitri::edge_kind::run, chitri::layer_side::bottom, 3, 0});
+    EXPECT_EQ(chitri::through_edges(g), (std::vector<int>{0, 0, 1, 1}));
+}
+
 }  // namespace

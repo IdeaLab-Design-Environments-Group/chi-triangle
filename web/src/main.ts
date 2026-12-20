@@ -3,7 +3,7 @@ import { loadInitial, solve } from './api';
 import { DEFAULT_LAYERS, renderFlat, type Layers } from './flatView';
 import { FoldedView } from './foldedView';
 import { renderBadge, renderLayerToggles, renderLegend, renderSummary } from './info';
-import { emptySeams, ParamsPanel, paramsFromResult } from './paramsPanel';
+import { emptySeams, jointName, ParamsPanel, paramsFromResult } from './paramsPanel';
 import type { RouteParams, RouteResult } from './types';
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -47,8 +47,8 @@ function show(r: RouteResult): void {
   folded.setResult(r);
   renderBadge(byId('badge'), r.verification);
   renderSummary(byId('summary'), r);
-  const empty = emptySeams(r.pogoConnectors, 3);
-  byId('pins-note').textContent = empty.length === 0 ? '' : `no room for a housing on seam ${empty.map((s) => s + 1).join(', ')}`;
+  const empty = emptySeams(r.pogoConnectors, 6);
+  byId('pins-note').textContent = empty.length === 0 ? '' : `no room for a housing on ${empty.map(jointName).join(', ')}`;
 }
 
 let latest = 0;

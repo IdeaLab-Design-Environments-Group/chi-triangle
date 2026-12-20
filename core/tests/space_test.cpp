@@ -94,3 +94,26 @@ TEST(Space, InsideClearanceIsTheGapBetweenCuts)
 }
 
 }  // namespace
+
+namespace {
+
+// Cables converge on neighbouring pins of a connector: the stretch next to a pin claims no room.
+TEST(Space, FreeEndClaimsNothingNearIt)
+{
+    const double cable = 1.57;
+    const chitri::vec2 a(0, 0);
+    const chitri::vec2 b(20, 0);
+    const auto full = chitri::face_space(0, chitri::layer_side::bottom, a, b, cable);
+    const auto freed = chitri::face_space(0, chitri::layer_side::bottom, a, b, cable, cable, 8.0);
+    EXPECT_LT(freed.size(), full.size());
+    // nothing claimed within 8 mm of b
+    const auto near_b = chitri::face_space(0, chitri::layer_side::bottom, {13, 0}, b, cable);
+    for (const auto& k : near_b) {
+        if (k[2] * 0.92 * cable < 12.0 + 0.92 * cable) continue;  // cells the last claim and its neighbour may touch
+        EXPECT_EQ(std::count(freed.begin(), freed.end(), k), 0) << k[2];
+    }
+    // a free stretch as long as the cable claims nothing at all
+    EXPECT_TRUE(chitri::face_space(0, chitri::layer_side::bottom, a, b, cable, 10.0, 10.0).empty());
+}
+
+}  // namespace

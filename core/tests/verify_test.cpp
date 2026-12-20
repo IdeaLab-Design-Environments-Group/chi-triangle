@@ -190,4 +190,63 @@ TEST(Verify, CablesOfTwoNetsLyingTogetherAreRejected)
     EXPECT_TRUE(chitri::verify(g, pr.terminals, {{"PWR", {ea}}, {"GND", {ec}}}, close_tol).ok);
 }
 
+// A pogo pin locks the cable the way a hole does: a cable that runs to a pin crosses on it.
+TEST(Verify, CableBendingAtAPogoPinMustCrossOnIt)
+{
+    fx::problem pr;
+    auto& g = pr.g;
+    const int a = fx::add_node(g);
+    const int pin = fx::add_node(g);
+    const int pad = fx::add_node(g, -1, chitri::vec3::Zero());
+    const int b = fx::add_node(g);
+    g.nodes[pin].kind = g.nodes[pad].kind = chitri::node_kind::pogo_end;
+    g.nodes[pad].resource = g.nodes[pin].resource;
+    const int run_a = fx::add_edge(g, a, pin, chitri::edge_kind::run, 5);
+    const int run_b = fx::add_edge(g, pin, b, chitri::edge_kind::run, 5);
+    const int pogo = fx::add_edge(g, pin, pad, chitri::edge_kind::pogo, 0);
+    const int run_c = fx::add_edge(g, pad, b, chitri::edge_kind::run, 5);
+    for (auto& e : g.edges) e.side = e.kind == chitri::edge_kind::pogo ? chitri::layer_side::none : chitri::layer_side::bottom;
+    pr.terminals = {{"PWR", {a, b}}};
+
+    const auto bent = chitri::verify(pr.g, pr.terminals, all_edges_per_net(pr, {{run_a, run_b}}), close_tol);
+    EXPECT_FALSE(bent.ok);
+    const auto crossed = chitri::verify(pr.g, pr.terminals, all_edges_per_net(pr, {{run_a, pogo, run_c}}), close_tol);
+    EXPECT_TRUE(crossed.ok) << (crossed.messages.empty() ? "" : crossed.messages[0]);
+}
+
+// Two nets reaching neighbouring pins of one housing from opposite sides pass each other at the
+// pins. Allowed there, as the router allows it; the same cables ending at plain holes clash.
+TEST(Verify, CablesMayPassAtNeighbouringPogoPins)
+{
+    const chitri::params p;
+    const auto build = [&](chitri::node_kind end) {
+        fx::problem pr;
+        auto& g = pr.g;
+        const auto at = [&](double x, double y, chitri::node_kind kind) {
+            const int v = fx::add_node(g);
+            g.nodes[v].pos = {x, y};
+            g.nodes[v].kind = kind;
+            g.nodes[v].side = chitri::layer_side::bottom;
+            return v;
+        };
+        // from a real solve: pins 2.54 apart, cables arriving from opposite sides
+        const int pin_a = at(41.88, 25.38, end);
+        const int pin_b = at(43.15, 23.18, end);
+        const int far_a = at(46.02, 12.39, chitri::node_kind::hole);
+        const int far_b = at(39.47, 29.88, chitri::node_kind::hole);
+        const int run_a = fx::add_edge(g, far_a, pin_a, chitri::edge_kind::run, 13.6);
+        const int run_b = fx::add_edge(g, far_b, pin_b, chitri::edge_kind::run, 7.6);
+        for (auto& e : g.edges) e.side = chitri::layer_side::bottom;
+        pr.terminals = {{"PWR", {}}, {"GND", {}}};
+        return std::pair{pr, std::vector<std::vector<int>>{{run_a}, {run_b}}};
+    };
+    const auto [pins, pin_routes] = build(chitri::node_kind::pogo_end);
+    auto v = chitri::verify(pins.g, pins.terminals, all_edges_per_net(pins, pin_routes), close_tol, p);
+    for (const auto& m : v.messages) EXPECT_EQ(m.find("same place"), std::string::npos) << m;
+    const auto [holes, hole_routes] = build(chitri::node_kind::hole);
+    v = chitri::verify(holes.g, holes.terminals, all_edges_per_net(holes, hole_routes), close_tol, p);
+    ASSERT_FALSE(v.messages.empty());
+    EXPECT_NE(v.messages[0].find("same place"), std::string::npos) << v.messages[0];
+}
+
 }  // namespace

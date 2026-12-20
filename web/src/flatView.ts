@@ -7,11 +7,10 @@ export interface Layers {
   field: boolean;
   lanes: boolean;
   freeHoles: boolean;
-  slots: boolean;
   pogoCandidates: boolean;
 }
 
-export const DEFAULT_LAYERS: Layers = { field: false, lanes: false, freeHoles: false, slots: false, pogoCandidates: false };
+export const DEFAULT_LAYERS: Layers = { field: false, lanes: false, freeHoles: false, pogoCandidates: false };
 
 const TILE_GAP = 0.8;
 const CR2032_RADIUS = 10;  // 20 mm coin cell
@@ -74,10 +73,6 @@ function drawHoles(g: Element, r: RouteResult, layers: Layers): void {
       cx: h.pos[0], cy: h.pos[1], r: cableSizes(r.params).holeRadius,
       fill: h.through ? '#30343a' : 'none', stroke: h.through ? 'none' : IDLE_COLOR, 'stroke-width': 0.15,
     }, g);
-  }
-  if (!layers.slots) return;
-  for (const s of r.hingeSlots) {
-    el('circle', { cx: s.pos[0], cy: s.pos[1], r: 0.6, fill: s.net ? NET_COLOR[s.net] : 'none', stroke: HINGE, 'stroke-width': 0.2 }, g);
   }
 }
 

@@ -30,15 +30,6 @@ std::map<int, int> pins_used(const routing_graph& g, const route_result& r)
     return out;
 }
 
-std::vector<int> seams_crossed(const board& b, const std::map<int, int>& load)
-{
-    std::vector<int> out;
-    for (const auto& [grp, n] : load) out.push_back(b.connectors[grp].seam);
-    std::sort(out.begin(), out.end());
-    out.erase(std::unique(out.begin(), out.end()), out.end());
-    return out;
-}
-
 }  // namespace
 
 solution solve(const params& p)
@@ -48,27 +39,51 @@ solution solve(const params& p)
     std::vector<char> disabled(s.b.graph.edges.size(), 0);
     attempt best = route_and_verify(s.b, p, disabled);
 
-    // greedy: try to drop the least-loaded connector; keep the drop if it still verifies, crosses
-    // the same seams and needs fewer housings
+    const auto load_of = [&](const attempt& a) { return pins_used(s.b.graph, a.routes); };
+    // Route with these housings switched off too; keep it if it verifies on fewer housings.
+    const auto try_without = [&](const std::vector<int>& groups, bool allow_same) {
+        std::vector<char> trial = disabled;
+        for (std::size_t i = 0; i < s.b.graph.edges.size(); ++i)
+            if (std::find(groups.begin(), groups.end(), s.b.graph.edges[i].group) != groups.end()) trial[i] = 1;
+        attempt a = route_and_verify(s.b, p, trial);
+        const std::size_t before = load_of(best).size();
+        const std::size_t after = load_of(a).size();
+        if (!a.check.ok || after > before || (after == before && !allow_same)) return false;
+        disabled = std::move(trial);
+        best = std::move(a);
+        return true;
+    };
+    const auto housings_at = [&](int joint) {
+        std::vector<int> out;
+        for (int c = 0; c < static_cast<int>(s.b.connectors.size()); ++c)
+            if (s.b.connectors[c].seam == joint) out.push_back(c);
+        return out;
+    };
+    const int joints = static_cast<int>(net_joints(s.b.net).size());
+
+    // one housing per joint: keep the most-loaded one and route again without the rest
+    for (int j = 0; j < joints && best.check.ok; ++j) {
+        const auto load = load_of(best);
+        int keep = -1;
+        for (const int c : housings_at(j))
+            if (load.count(c) && (keep < 0 || load.at(c) > load.at(keep))) keep = c;
+        std::vector<int> rest;
+        for (const int c : housings_at(j))
+            if (c != keep) rest.push_back(c);
+        if (keep >= 0 && !rest.empty()) try_without(rest, true);
+    }
+
+    // then drop the least-loaded housings while it still verifies on fewer
     std::vector<int> tried;
     while (best.check.ok) {
-        const auto load = pins_used(s.b.graph, best.routes);
+        const auto load = load_of(best);
         int pick = -1;
         for (const auto& [grp, n] : load)
             if (std::find(tried.begin(), tried.end(), grp) == tried.end() && (pick < 0 || n < load.at(pick)))
                 pick = grp;
         if (pick < 0) break;
         tried.push_back(pick);
-        std::vector<char> trial = disabled;
-        for (std::size_t i = 0; i < s.b.graph.edges.size(); ++i)
-            if (s.b.graph.edges[i].group == pick) trial[i] = 1;
-        attempt a = route_and_verify(s.b, p, trial);
-        const auto after = pins_used(s.b.graph, a.routes);
-        if (a.check.ok && after.size() < load.size() &&
-            seams_crossed(s.b, after) == seams_crossed(s.b, load)) {
-            disabled = std::move(trial);
-            best = std::move(a);
-        }
+        try_without({pick}, false);
     }
     s.routes = std::move(best.routes);
     s.check = std::move(best.check);

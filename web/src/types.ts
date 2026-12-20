@@ -161,4 +161,5 @@ export interface RouteParams {
   pogoPins: SeamPins;
 }
 
-export type SeamPins = [number, number, number];
+// pins per connector on each joint: the three seams, then the three hinges
+export type SeamPins = [number, number, number, number, number, number];

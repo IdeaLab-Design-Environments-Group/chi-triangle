@@ -36,14 +36,20 @@ std::array<int, 2> buckets(const vec2& d)
 }
 
 // Visits parameters t along a segment of length len at most `step` apart, the first and last
-// `margin` left out, with the length each sample stands for.
+// margins left out, with the length each sample stands for.
+template <typename F>
+void along(double len, double margin_a, double margin_b, double step, F visit)
+{
+    if (len <= margin_a + margin_b) return;
+    const double inner = len - margin_a - margin_b;
+    const int n = std::max(1, static_cast<int>(std::ceil(inner / step)));
+    for (int k = 0; k <= n; ++k) visit((margin_a + inner * k / n) / len, inner / (n + 1));
+}
+
 template <typename F>
 void along(double len, double margin, double step, F visit)
 {
-    if (len <= 2 * margin) return;
-    const double inner = len - 2 * margin;
-    const int n = std::max(1, static_cast<int>(std::ceil(inner / step)));
-    for (int k = 0; k <= n; ++k) visit((margin + inner * k / n) / len, inner / (n + 1));
+    along(len, margin, margin, step, visit);
 }
 
 void unique(std::vector<space_key>& keys)
@@ -61,14 +67,15 @@ double point_segment(const vec3& p, const vec3& a, const vec3& b)
 
 }  // namespace
 
-std::vector<space_key> face_space(int face, layer_side side, const vec2& a, const vec2& b, double cable)
+std::vector<space_key> face_space(int face, layer_side side, const vec2& a, const vec2& b, double cable,
+                                  double free_a, double free_b)
 {
     std::vector<space_key> out;
     const vec2 d = b - a;
     const auto dir = buckets(d);
     const int plane = 2 * face + (side == layer_side::bottom ? 1 : 0);
     const double c = cell_fraction * cable;
-    along(d.norm(), cable, c / 2, [&](double t, double) {
+    along(d.norm(), free_a < 0 ? cable : free_a, free_b < 0 ? cable : free_b, c / 2, [&](double t, double) {
         const vec2 p = (a + t * d) / c;
         for (const int i : cells(p.x()))
             for (const int j : cells(p.y()))

@@ -16,9 +16,15 @@ using space_key = std::array<int, 6>;
 // Cables whose centrelines come closer than this many widths lie on one another.
 inline constexpr double touch_fraction = 0.8;
 
+// Pin pitches next to a pogo pin where cables of two nets may run close: they converge there on
+// neighbouring pins of one housing.
+inline constexpr double pin_fan_pitches = 1.0;
+
 // Strips of one cable width a straight cable on a face lies along, each with its direction. The
-// cable's first and last width are left out: cables fan out of neighbouring pads and holes there.
-std::vector<space_key> face_space(int face, layer_side side, const vec2& a, const vec2& b, double cable);
+// first free_a and last free_b mm are left out (one cable width unless given): cables fan out of
+// neighbouring pads and holes there, and converge on neighbouring connector pins.
+std::vector<space_key> face_space(int face, layer_side side, const vec2& a, const vec2& b, double cable,
+                                  double free_a = -1, double free_b = -1);
 
 // Cells of one cable width a cut across the inside passes, ends left out the same way.
 std::vector<space_key> inside_space(const vec3& a, const vec3& b, double cable);

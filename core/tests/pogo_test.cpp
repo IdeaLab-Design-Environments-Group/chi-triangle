@@ -46,13 +46,13 @@ TEST(Pogo, HousingGrowsOnePitchPerPin)
     EXPECT_NEAR(chitri::pogo_housing_length(5, p) - chitri::pogo_housing_length(4, p), p.pogoPitch, 1e-12);
 }
 
-TEST(Pogo, EachSeamUsesItsOwnPinCount)
+TEST(Pogo, EachJointUsesItsOwnPinCount)
 {
     auto p = any_angle();
-    p.pogoPins = {2, 3, 5};
+    p.pogoPins = {2, 3, 5, 4, 2, 3};
     const auto net = chitri::make_tet_net(p.L);
     const auto set = chitri::pogo_candidates(net, p);
-    for (int s = 0; s < 3; ++s) {
+    for (int s = 0; s < 6; ++s) {
         int on_seam = 0;
         for (const auto& c : set.connectors) {
             if (c.seam != s) continue;
@@ -74,7 +74,7 @@ TEST(Pogo, EachSeamUsesItsOwnPinCount)
 TEST(Pogo, HousingsOnASeamDoNotOverlap)
 {
     auto p = any_angle();
-    p.pogoPins = {5, 4, 3};
+    p.pogoPins = {5, 4, 3, 5, 4, 3};
     const auto net = chitri::make_tet_net(p.L);
     const auto set = chitri::pogo_candidates(net, p);
     for (std::size_t i = 0; i < set.connectors.size(); ++i)
@@ -123,15 +123,16 @@ TEST(Pogo, PinPressesStraightOntoItsPad)
     }
 }
 
-TEST(Pogo, FemaleHousingLiesNextToItsSeam)
+TEST(Pogo, FemaleHousingLiesNextToItsJoint)
 {
     const chitri::params p;
     const auto net = chitri::make_tet_net(p.L);
     const auto set = chitri::pogo_candidates(net, p);
     ASSERT_FALSE(set.connectors.empty());
     EXPECT_GE(p.pogoPadSetback, p.pogoHousingWidth / 2);  // the housing stays on its tile
+    const auto joints = chitri::net_joints(net);
     for (const auto& c : set.connectors) {
-        const auto& s = net.seams[c.seam];
+        const auto& s = joints[c.seam];
         const int side = c.pad_face == s.face_a ? s.side_a : s.side_b;
         EXPECT_NEAR(dist_to_side(net.faces[c.pad_face], side, c.female_centre), p.pogoPadSetback, 1e-9);
         EXPECT_TRUE(inside(net.faces[c.pin_face], c.male_centre));
@@ -186,13 +187,13 @@ TEST(Pogo, ShortSeamHasNoRoom)
 TEST(PogoParams, PinCountsRoundTripAndRejectOutOfRange)
 {
     chitri::params p;
-    p.pogoPins = {2, 4, 5};
+    p.pogoPins = {2, 4, 5, 3, 2, 5};
     const nlohmann::json j = p;
-    EXPECT_EQ(j.at("pogoPins"), nlohmann::json::array({2, 4, 5}));
+    EXPECT_EQ(j.at("pogoPins"), nlohmann::json::array({2, 4, 5, 3, 2, 5}));
     EXPECT_EQ(j.get<chitri::params>().pogoPins, p.pogoPins);
-    EXPECT_THROW((nlohmann::json{{"pogoPins", {2, 6, 3}}}.get<chitri::params>()), std::invalid_argument);
-    EXPECT_THROW((nlohmann::json{{"pogoPins", {1, 2, 3}}}.get<chitri::params>()), std::invalid_argument);
-    EXPECT_THROW((nlohmann::json{{"pogoPins", {2, 2}}}.get<chitri::params>()), std::exception);
+    EXPECT_THROW((nlohmann::json{{"pogoPins", {2, 6, 3, 2, 2, 2}}}.get<chitri::params>()), std::invalid_argument);
+    EXPECT_THROW((nlohmann::json{{"pogoPins", {1, 2, 3, 2, 2, 2}}}.get<chitri::params>()), std::invalid_argument);
+    EXPECT_THROW((nlohmann::json{{"pogoPins", {2, 2, 2}}}.get<chitri::params>()), std::exception);
 }
 
 }  // namespace
@@ -229,7 +230,7 @@ TEST(PogoOverlap, NoTwoHousingsShareTileArea)
 {
     for (const int pins : {2, 3, 4, 5}) {
         chitri::params p;
-        p.pogoPins = {pins, pins, pins};
+        p.pogoPins = {pins, pins, pins, pins, pins, pins};
         p.pogoMaxAxisAngle = M_PI / 2;  // most candidates, so corners get crowded
         const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
         for (std::size_t i = 0; i < set.connectors.size(); ++i)
@@ -243,17 +244,70 @@ TEST(PogoOverlap, NoTwoHousingsShareTileArea)
 
 namespace {
 
-TEST(PogoPlacement, EverySeamGetsAConnectorForAnyPinCount)
+TEST(PogoPlacement, EveryJointGetsAConnectorForAnyPinCount)
 {
     for (const int pins : {2, 3, 4, 5}) {
         chitri::params p;
-        p.pogoPins = {pins, pins, pins};
+        p.pogoPins = {pins, pins, pins, pins, pins, pins};
         const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
-        for (int s = 0; s < 3; ++s) {
+        for (int s = 0; s < 6; ++s) {
             const bool found = std::any_of(set.connectors.begin(), set.connectors.end(),
                                            [&](const auto& c) { return c.seam == s; });
-            EXPECT_TRUE(found) << pins << " pins, seam " << s;
+            EXPECT_TRUE(found) << pins << " pins, joint " << s;
         }
+    }
+}
+
+}  // namespace
+
+namespace {
+
+// Seams first, then the hinges, each as the two faces and sides that meet there.
+TEST(Joints, ThreeSeamsThenThreeHinges)
+{
+    const auto net = chitri::make_tet_net(60);
+    const auto joints = chitri::net_joints(net);
+    ASSERT_EQ(joints.size(), 6u);
+    for (int k = 0; k < 6; ++k) {
+        const auto& j = joints[k];
+        const auto& fa = net.faces[j.face_a];
+        EXPECT_EQ(fa.sides[j.side_a].partner_face, j.face_b);
+        EXPECT_EQ(fa.sides[j.side_a].partner_side, j.side_b);
+        EXPECT_EQ(fa.sides[j.side_a].kind, k < 3 ? chitri::side_kind::seam : chitri::side_kind::hinge);
+        EXPECT_EQ(j.hinge, k >= 3);
+    }
+}
+
+// At a hinge the flap swings about that hinge, so pads on the flap meet pins standing on a
+// riser on the centre face head-on.
+TEST(Pogo, HingeConnectorsCarryPinsOnTheCentreAndPadsOnTheFlap)
+{
+    const chitri::params p;
+    const auto net = chitri::make_tet_net(p.L);
+    const auto set = chitri::pogo_candidates(net, p);
+    int hinge_pairs = 0;
+    for (const auto& q : set.pairs) {
+        if (q.seam < 3) continue;
+        ++hinge_pairs;
+        EXPECT_EQ(q.pin_face, 0);
+        EXPECT_EQ(net.faces[q.pad_face].role, chitri::face_role::flap);
+        EXPECT_LT(q.axis_angle, 1e-6);
+        EXPECT_GT(q.riser, 0.0);
+        EXPECT_NEAR((q.meet - q.base).norm(), p.pogoStandoff, 1e-9);
+    }
+    EXPECT_GT(hinge_pairs, 0);
+}
+
+// Exactly one housing links each pair of faces.
+TEST(PogoPlacement, OneConnectorPerJoint)
+{
+    for (const int pins : {2, 5}) {
+        chitri::params p;
+        p.pogoPins = {pins, pins, pins, pins, pins, pins};
+        const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
+        for (int s = 0; s < 6; ++s)
+            EXPECT_EQ(std::count_if(set.connectors.begin(), set.connectors.end(), [&](const auto& c) { return c.seam == s; }), 1)
+                << pins << " pins, joint " << s;
     }
 }
 

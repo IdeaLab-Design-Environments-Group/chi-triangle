@@ -6,13 +6,24 @@
 #include "chitri/net.hpp"
 #include "chitri/params.hpp"
 
-// Magnetic pogo connectors across seams, closing only in the folded pose. The female housing
+// Magnetic pogo connectors across every joint between two faces, closing only in the folded pose. The female housing
 // lies on one tile next to the seam. The male housing sits on a riser on the other tile, its face
 // parallel to the female one when folded, so pins press straight down onto their pads.
 namespace chitri {
 
+// Where two faces meet: the three seams, then the three hinges.
+struct joint {
+    int face_a{};
+    int side_a{};
+    int face_b{};
+    int side_b{};
+    bool hinge{};
+};
+
+std::vector<joint> net_joints(const tet_net& net);
+
 struct pogo_pair {
-    int seam{};
+    int seam{};               // joint index into net_joints
     int connector{};
     int index{};              // pin position in its connector, along male_dir
     int pin_face{};
@@ -26,7 +37,7 @@ struct pogo_pair {
 };
 
 struct pogo_connector {
-    int seam{};
+    int seam{};  // joint index into net_joints
     int pins{};
     int pin_face{};  // male housing
     int pad_face{};  // female housing
@@ -45,8 +56,9 @@ struct pogo_set {
 
 double pogo_housing_length(int pins, const params& p);
 
-// Seams are tiled with housings of params::pogoPins pins. Fold order: flap ids fold in
-// increasing order, so a seam closes when its later flap swings onto the earlier one. Pins run
+// Joints are tiled with housings of params::pogoPins pins. Fold order: flap ids fold in
+// increasing order, so a seam closes when its later flap swings onto the earlier one, and a hinge
+// when its flap swings onto the centre. Pins run
 // along the pad tile's normal. Both orientations are tried; a connector is dropped if any pin is off-axis by more than
 // params::pogoMaxAxisAngle or misses the other tile, since the housing is rigid, or if either
 // housing comes within params::pogoConnectorGap of one already placed.
@@ -54,9 +66,6 @@ pogo_set pogo_candidates(const tet_net& net, const params& p);
 
 // Whether q, on the given face, lies within margin of either housing of c.
 bool pogo_covers(const pogo_connector& c, int face, const vec2& q, double margin, const params& p);
-
-// Whether any housing of a overlaps a housing of b on the same face.
-bool pogo_overlap(const pogo_connector& a, const pogo_connector& b, const params& p);
 
 // Whether any housing of a overlaps a housing of b on the same face.
 bool pogo_overlap(const pogo_connector& a, const pogo_connector& b, const params& p);

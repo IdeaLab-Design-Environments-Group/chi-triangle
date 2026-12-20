@@ -35,8 +35,6 @@ export function renderSummary(root: HTMLElement, r: RouteResult): void {
   const rows: [string, string][] = [
     ['wire length', `${r.nets.reduce((n, net) => n + net.length, 0).toFixed(0)} mm`],
     ['holes drilled', `${drilledHoles(r.holes)} / ${r.holes.length}`],
-    ['hinge crossings', String(countSegments(r.nets, 'hinge'))],
-    ['cuts across inside', String(countSegments(r.nets, 'inside'))],
     ['connectors used', `${r.pogoConnectors.filter((c) => c.used).length} / ${r.pogoConnectors.length}`],
     ['pogo pins used', `${used(r.pogoPairs)} / ${r.pogoPairs.length}`],
   ];
@@ -48,7 +46,6 @@ const LEGEND: readonly { label: string; swatch: string }[] = [
   { label: 'GND wire', swatch: `<i class="bar" style="background:${NET_COLOR.GND}"></i>` },
   { label: 'underside (dashed)', swatch: `<i class="bar dashed" style="border-color:${NET_COLOR.GND}"></i>` },
   { label: 'hole (cable goes through)', swatch: '<i class="dot" style="background:#30343a"></i>' },
-  { label: 'cut across inside, joined after folding (dotted)', swatch: `<i class="bar dashed" style="border-color:${NET_COLOR.PWR}"></i>` },
   { label: 'hinge', swatch: `<i class="bar" style="background:${HINGE}"></i>` },
   { label: 'seam', swatch: `<i class="bar dashed" style="border-color:${SEAM}"></i>` },
   { label: 'LED / pad', swatch: `<i class="chip" style="background:${COPPER}"></i><i class="dot" style="background:${MASK}"></i>` },
@@ -63,7 +60,6 @@ const LAYER_LABELS: Record<keyof Layers, string> = {
   field: 'cross field',
   lanes: 'lanes',
   freeHoles: 'free holes',
-  slots: 'hinge slots',
   pogoCandidates: 'unused connectors',
 };
 

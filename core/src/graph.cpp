@@ -29,6 +29,9 @@ std::vector<int> through_edges(const routing_graph& g)
         if (g.edges[i].kind == edge_kind::through) {
             out[g.edges[i].a] = i;
             out[g.edges[i].b] = i;
+        } else if (g.edges[i].kind == edge_kind::pogo) {
+            for (const int v : {g.edges[i].a, g.edges[i].b})
+                if (g.nodes[v].kind == node_kind::pogo_end) out[v] = i;
         }
     return out;
 }

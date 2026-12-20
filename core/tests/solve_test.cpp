@@ -26,37 +26,38 @@ void expect_verified(const chitri::solution& s)
     EXPECT_EQ(pads, 26);  // 24 LED pads plus 2 battery pads
 }
 
-TEST(Solve, CablesCutAcrossTheInside)
+// Faces connect only through pogo connectors: no cable wraps a hinge or cuts across the inside.
+void expect_pogo_only(const chitri::solution& s)
 {
-    const auto s = chitri::solve(chitri::params{});
-    expect_verified(s);
-    EXPECT_GT(total(s, chitri::edge_kind::inside), 0);
+    EXPECT_GT(total(s, chitri::edge_kind::pogo), 0);
+    EXPECT_EQ(total(s, chitri::edge_kind::hinge), 0);
+    EXPECT_EQ(total(s, chitri::edge_kind::inside), 0);
 }
 
 TEST(Solve, DefaultParamsVerify)
 {
     const auto s = chitri::solve(chitri::params{});
     expect_verified(s);
-    EXPECT_GT(total(s, chitri::edge_kind::hinge), 0);
+    expect_pogo_only(s);
 }
 
-TEST(Solve, CheapPogoUsesSeams)
+TEST(Solve, CheapPogoVerifies)
 {
     chitri::params p;
     p.wPogo = 0.1;
     const auto s = chitri::solve(p);
     expect_verified(s);
-    EXPECT_GT(total(s, chitri::edge_kind::pogo), 0);
+    expect_pogo_only(s);
 }
 
-TEST(Solve, DearPogoRoutesThroughHingesOnly)
+// Pogo pins are the only way between faces, however dear they are.
+TEST(Solve, DearPogoStillCrossesOnPogoOnly)
 {
     chitri::params p;
     p.wPogo = 1000;
     const auto s = chitri::solve(p);
     expect_verified(s);
-    EXPECT_EQ(total(s, chitri::edge_kind::pogo), 0);
-    EXPECT_GT(total(s, chitri::edge_kind::hinge), 0);
+    expect_pogo_only(s);
 }
 
 TEST(Solve, VerifierCatchesBridgeBetweenNets)
@@ -89,16 +90,15 @@ TEST(Solve, VerifierCatchesCutWire)
     EXPECT_LT(v.nets[0].reached, v.nets[0].terminals);
 }
 
-// Each net crosses a seam on one pin, so one housing per crossed seam can carry both nets.
-TEST(Solve, CheapPogoStillUsesFewConnectors)
+// Three joints link four faces, and one housing per joint can carry both nets.
+TEST(Solve, DefaultCostsUseOneHousingPerJointAtMost)
 {
     for (const int pins : {2, 5}) {
         chitri::params p;
-        p.wPogo = 0;
-        p.pogoPins = {pins, pins, pins};
+        p.pogoPins = {pins, pins, pins, pins, pins, pins};
         const auto s = chitri::solve(p);
         expect_verified(s);
-        EXPECT_GT(total(s, chitri::edge_kind::pogo), 0);
+        expect_pogo_only(s);
         EXPECT_LE(chitri::connectors_used(s).size(), 3u) << pins << " pins";
     }
 }

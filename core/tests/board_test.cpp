@@ -113,6 +113,18 @@ TEST_F(BoardTest, NoCableRunsOverAPart)
     EXPECT_GT(checked, 0);
 }
 
+// Each LED lies across the line from its face's centre to its corner, so neither pad faces into
+// the corner with its own package between it and the rest of the face.
+TEST_F(BoardTest, EveryLedLiesAcrossItsCorner)
+{
+    for (const auto& pt : b().parts) {
+        if (pt.kind != chitri::part_kind::led) continue;
+        const auto& f = b().net.faces[pt.face];
+        const chitri::vec2 centre = (f.flat[0] + f.flat[1] + f.flat[2]) / 3;
+        EXPECT_NEAR(pt.axis.dot((pt.pos - centre).normalized()), 0.0, 1e-9) << pt.id;
+    }
+}
+
 // The - pad lies under the cell, so its cable comes up through the tile from underneath.
 TEST_F(BoardTest, PadsUnderTheCellAreReachedFromUnderneath)
 {
@@ -148,29 +160,16 @@ TEST(Board, PogoPitchComesFromThePinHeader)
     EXPECT_NEAR(chitri::build_board(p).params.pogoPitch, 2.54, 1e-12);
 }
 
-// Cuts are threaded after folding, so a cut is the straight distance across the folded shape.
-TEST_F(BoardTest, InsideCutsJoinHoleUndersidesOnDifferentFaces)
+// Pogo connectors are the only links between faces.
+TEST_F(BoardTest, FacesMeetOnlyThroughPogoPins)
 {
-    const chitri::params p;
     const auto& g = b().graph;
-    int cuts = 0;
     for (const auto& e : g.edges) {
-        if (e.kind != chitri::edge_kind::inside) continue;
-        ++cuts;
-        const auto& a = g.nodes[e.a];
-        const auto& c = g.nodes[e.b];
-        ASSERT_EQ(a.kind, chitri::node_kind::hole);
-        ASSERT_EQ(c.kind, chitri::node_kind::hole);
-        EXPECT_EQ(a.side, chitri::layer_side::bottom);
-        EXPECT_EQ(c.side, chitri::layer_side::bottom);
-        EXPECT_NE(a.face, c.face);
-        EXPECT_LE(e.length, p.maxRun + 1e-9);
-        const auto& fa = b().net.faces[a.face];
-        const auto& fc = b().net.faces[c.face];
-        EXPECT_NEAR(e.length, (fa.to_folded(a.pos) - fc.to_folded(c.pos)).norm(), 1e-9);
-        EXPECT_LT(e.length, (a.pos - c.pos).norm() + 1e-9);  // never longer than flat
+        EXPECT_NE(e.kind, chitri::edge_kind::hinge);
+        EXPECT_NE(e.kind, chitri::edge_kind::inside);
+        if (e.kind != chitri::edge_kind::pogo) EXPECT_EQ(g.nodes[e.a].face, g.nodes[e.b].face);
     }
-    EXPECT_GT(cuts, 0);
+    EXPECT_TRUE(b().slots.empty());
 }
 
 TEST_F(BoardTest, TerminalsCoverEveryPadBatteryFirst)
@@ -237,42 +236,6 @@ TEST_F(BoardTest, RunsJoinAnchorsStraightAcrossTheFace)
     }
     EXPECT_GT(longest, 0.5 * chitri::params{}.L);
     EXPECT_GT(pad_to_pad, 0);
-}
-
-TEST_F(BoardTest, EveryHingeHasSpacedSlots)
-{
-    const chitri::params p;
-    for (int flap = 1; flap < 4; ++flap) {
-        std::vector<chitri::vec2> pos;
-        for (const auto& s : b().slots)
-            if (s.flap == flap) pos.push_back(s.pos);
-        ASSERT_GE(pos.size(), 3u) << "flap " << flap;
-        for (std::size_t i = 0; i < pos.size(); ++i)
-            for (std::size_t j = i + 1; j < pos.size(); ++j)
-                EXPECT_GE((pos[i] - pos[j]).norm(), 0.8 * p.wire_pitch() - 1e-9);
-    }
-    const auto& g = b().graph;
-    for (const auto& s : b().slots) {
-        const int r = g.nodes[s.centre_top].resource;
-        for (const int v : {s.centre_top, s.flap_top, s.centre_bottom, s.flap_bottom})
-            EXPECT_EQ(g.nodes[v].resource, r);
-        EXPECT_EQ(g.nodes[s.centre_top].face, 0);
-        EXPECT_EQ(g.nodes[s.centre_bottom].face, 0);
-        EXPECT_EQ(g.nodes[s.flap_top].face, s.flap);
-        EXPECT_EQ(g.nodes[s.flap_bottom].face, s.flap);
-        EXPECT_EQ(g.nodes[s.centre_top].side, chitri::layer_side::top);
-        EXPECT_EQ(g.nodes[s.flap_bottom].side, chitri::layer_side::bottom);
-    }
-    int top = 0;
-    int bottom = 0;
-    for (const auto& e : g.edges)
-        if (e.kind == edge_kind::hinge) {
-            EXPECT_EQ(g.nodes[e.a].side, e.side);
-            EXPECT_EQ(g.nodes[e.b].side, e.side);
-            (e.side == chitri::layer_side::top ? top : bottom) += 1;
-        }
-    EXPECT_EQ(top, static_cast<int>(b().slots.size()));
-    EXPECT_EQ(bottom, static_cast<int>(b().slots.size()));
 }
 
 TEST_F(BoardTest, PogoEdgesJoinPinAndPad)

@@ -21,7 +21,7 @@ struct params {
     double wInside{20.0};     // mm-equivalent cost per cable cut across the inside
 
     // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
-    std::array<int, 3> pogoPins{2, 2, 2};  // pins per connector on each seam, 2 to 5
+    std::array<int, 6> pogoPins{2, 2, 2, 2, 2, 2};  // pins per connector on each joint (seams, then hinges), 2 to 5
     double pogoPitch{2.54};                // set from the pin header footprint when the board is built
     double pogoHousingEnd{4.0};            // pin row end to housing end, holds the magnet
     double pogoHousingWidth{5.0};
@@ -48,7 +48,7 @@ struct params {
     double wire_pitch() const;      // lane spacing, and the shortest cable run between two holes
 
     // parts
-    double ledInset{0.5};           // LED sits this fraction of the way from centroid to a corner
+    double ledInset{0.55};          // LED sits this fraction of the way from centroid to a corner
     int ledPadCables{2};            // cables soldered to one LED pad: in and out
     int batteryPadCables{3};        // cables soldered to one battery holder pad
 

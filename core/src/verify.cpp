@@ -42,7 +42,8 @@ bool is_pad_kind(node_kind k) { return k == node_kind::led_pad || k == node_kind
 
 bool valid_node(const routing_graph& g, int v) { return v >= 0 && v < static_cast<int>(g.nodes.size()); }
 
-// A cable runs straight and bends only where it is locked, so a run into a hole goes through it.
+// A cable runs straight and bends only where it is locked, so a run into a hole goes through it
+// and a run to a pogo pin crosses on it.
 // Pads sit on top, so each is reached on the top side. A cable splits only at its net's pads, each
 // holding at most its cable limit. Returns the problem count.
 int check_cables(const routing_graph& g, const std::vector<terminal_set>& terminals,
@@ -75,7 +76,7 @@ int check_cables(const routing_graph& g, const std::vector<terminal_set>& termin
         for (const int i : r.edges) {
             if (i < 0 || i >= static_cast<int>(g.edges.size())) continue;
             const edge& e = g.edges[i];
-            if (e.kind == edge_kind::through) continue;
+            if (e.kind == edge_kind::through || e.kind == edge_kind::pogo) continue;
             // pads sit on top unless the board placed one underneath
             layer_side pad_side = layer_side::top;
             for (const int v : {e.a, e.b})
@@ -88,7 +89,7 @@ int check_cables(const routing_graph& g, const std::vector<terminal_set>& termin
             }
             for (const int v : {e.a, e.b})
                 if (valid_node(g, v) && through[v] >= 0 && !uses[through[v]]) {
-                    messages.push_back(r.net + ": cable at node " + std::to_string(v) + " does not go through its hole");
+                    messages.push_back(r.net + ": cable at node " + std::to_string(v) + " does not go through its hole or pin");
                     ++problems;
                 }
         }
@@ -98,8 +99,20 @@ int check_cables(const routing_graph& g, const std::vector<terminal_set>& termin
 
 bool on_face(const edge& e) { return e.kind == edge_kind::run || e.kind == edge_kind::pad; }
 
+// A face cable with the stretch next to a pogo pin left off, as the router leaves it free.
+std::pair<vec2, vec2> off_pins(const node& a, const node& b, double pitch)
+{
+    const vec2 d = b.pos - a.pos;
+    const double len = d.norm();
+    const double free = pin_fan_pitches * pitch;
+    const double ta = a.kind == node_kind::pogo_end ? free / len : 0.0;
+    const double tb = b.kind == node_kind::pogo_end ? free / len : 0.0;
+    if (len <= 0 || ta + tb >= 1) return {a.pos, a.pos};
+    return {a.pos + ta * d, b.pos - tb * d};
+}
+
 // Two nets' cables may cross but not lie along one another on a face or touch across the inside.
-int check_room(const routing_graph& g, const std::vector<net_route>& routes, double cable,
+int check_room(const routing_graph& g, const std::vector<net_route>& routes, double cable, double pitch,
                std::vector<std::string>& messages)
 {
     int problems = 0;
@@ -116,8 +129,12 @@ int check_room(const routing_graph& g, const std::vector<net_route>& routes, dou
                     const node& fa = g.nodes[f.a];
                     const node& fb = g.nodes[f.b];
                     bool clash = false;
-                    if (on_face(e) && on_face(f) && ea.face == fa.face && e.side == f.side)
-                        clash = parallel_overlap(ea.pos, eb.pos, fa.pos, fb.pos, cable) > cable;
+                    if (on_face(e) && on_face(f) && ea.face == fa.face && e.side == f.side) {
+                        const auto [e0, e1] = off_pins(ea, eb, pitch);
+                        const auto [f0, f1] = off_pins(fa, fb, pitch);
+                        clash = (e1 - e0).norm() > 0 && (f1 - f0).norm() > 0 &&
+                                parallel_overlap(e0, e1, f0, f1, cable) > cable;
+                    }
                     else if (e.kind == edge_kind::inside && f.kind == edge_kind::inside)
                         clash = inside_gap(ea.folded, eb.folded, fa.folded, fb.folded, cable) < touch_fraction * cable;
                     if (!clash) continue;
@@ -209,7 +226,7 @@ verification verify(const routing_graph& g, const std::vector<terminal_set>& ter
             }
 
     const int cable_problems = check_cables(g, terminals, routes, p, out.messages) +
-                               check_room(g, routes, p.cableDiameter, out.messages);
+                               check_room(g, routes, p.cableDiameter, p.pogoPitch, out.messages);
     out.ok = out.shorts.empty() && cable_problems == 0;
     for (const net_check& c : out.nets) out.ok = out.ok && c.connected;
     return out;

@@ -151,23 +151,27 @@ bool housings_overlap(const pogo_connector& a, const pogo_connector& b, double w
     return false;
 }
 
-// Picks from feasible shapes in the given order, skipping any that crowd a placed housing.
+// Picks the one feasible shape nearest the middle of the joint that does not crowd a placed
+// housing, leaning towards its start or end on ties.
 std::vector<std::size_t> pack(const std::vector<pogo_connector>& shapes, const std::vector<pogo_connector>& placed,
                               bool from_start, const params& p)
 {
-    std::vector<std::size_t> picked;
-    const std::size_t n = shapes.size();
+    std::vector<std::size_t> order(shapes.size());
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+    const double mid = (static_cast<double>(shapes.size()) - 1) / 2;
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        const double da = std::abs(a - mid) + (from_start ? 0.0 : 1e-3) * (a < mid);
+        const double db = std::abs(b - mid) + (from_start ? 0.0 : 1e-3) * (b < mid);
+        return da < db;
+    });
     const double margin = p.pogoConnectorGap / 2;
-    for (std::size_t i = 0; i < n; ++i) {
-        const std::size_t k = from_start ? i : n - 1 - i;
+    for (const std::size_t k : order) {
         const auto clash = [&](const pogo_connector& other) {
             return housings_overlap(shapes[k], other, p.pogoHousingWidth, margin);
         };
-        if (std::any_of(placed.begin(), placed.end(), clash)) continue;
-        if (std::any_of(picked.begin(), picked.end(), [&](std::size_t j) { return clash(shapes[j]); })) continue;
-        picked.push_back(k);
+        if (!std::any_of(placed.begin(), placed.end(), clash)) return {k};
     }
-    return picked;
+    return {};
 }
 
 bool in_box(const vec2& centre, const vec2& dir, double length, double width, const vec2& q, double margin)
@@ -182,6 +186,18 @@ bool in_box(const vec2& centre, const vec2& dir, double length, double width, co
 
 vec3 folded_normal(const face& f) { return f.rotation * vec3::UnitZ(); }
 
+std::vector<joint> net_joints(const tet_net& net)
+{
+    std::vector<joint> out;
+    for (const seam& s : net.seams) out.push_back({s.face_a, s.side_a, s.face_b, s.side_b, false});
+    for (const face& f : net.faces)
+        if (f.hinge_side) {
+            const face_side& h = f.sides[*f.hinge_side];
+            out.push_back({h.partner_face, h.partner_side, f.id, *f.hinge_side, true});
+        }
+    return out;
+}
+
 double pogo_housing_length(int pins, const params& p) { return (pins - 1) * p.pogoPitch + 2 * p.pogoHousingEnd; }
 
 pogo_set pogo_candidates(const tet_net& net, const params& p)
@@ -190,10 +206,11 @@ pogo_set pogo_candidates(const tet_net& net, const params& p)
         std::vector<pogo_connector> shapes;
         std::vector<std::vector<pogo_pair>> rows;
     };
-    std::vector<option> options;  // per seam and orientation, feasible housings along the seam
+    std::vector<option> options;  // per joint and orientation, feasible housings along the joint
     const double L = net.edge_length;
-    for (int s = 0; s < static_cast<int>(net.seams.size()); ++s) {
-        const seam& sm = net.seams[s];
+    const std::vector<joint> joints = net_joints(net);
+    for (int s = 0; s < static_cast<int>(joints.size()); ++s) {
+        const joint& sm = joints[s];
         const int pins = p.pogoPins[s];
         const double housing = pogo_housing_length(pins, p);
         const double lo = p.pogoCornerInset + housing / 2;
@@ -210,19 +227,23 @@ pogo_set pogo_candidates(const tet_net& net, const params& p)
         }
     }
 
-    // Housings from neighbouring seams crowd the shared flap corners, so try every packing
-    // direction per option and keep the one covering most seams, then most connectors.
+    // Housings from neighbouring joints crowd the shared corners, so try every packing
+    // direction per option and keep the one covering most joints, then most connectors.
     const int n = static_cast<int>(options.size());
     std::vector<std::vector<std::size_t>> best;
     std::pair<int, int> best_score{-1, -1};
     for (unsigned mask = 0; mask < (1u << n); ++mask) {
         std::vector<pogo_connector> placed;
         std::vector<std::vector<std::size_t>> picks;
+        std::vector<bool> taken(joints.size(), false);
         for (int i = 0; i < n; ++i) {
-            picks.push_back(pack(options[i].shapes, placed, ((mask >> i) & 1u) == 0, p));
+            const int joint = options[i].shapes.front().seam;
+            picks.push_back(taken[joint] ? std::vector<std::size_t>{}
+                                         : pack(options[i].shapes, placed, ((mask >> i) & 1u) == 0, p));
+            if (!picks.back().empty()) taken[joint] = true;
             for (const std::size_t k : picks.back()) placed.push_back(options[i].shapes[k]);
         }
-        std::vector<bool> covered(net.seams.size(), false);
+        std::vector<bool> covered(joints.size(), false);
         for (const pogo_connector& c : placed) covered[c.seam] = true;
         const std::pair<int, int> score{static_cast<int>(std::count(covered.begin(), covered.end(), true)),
                                         static_cast<int>(placed.size())};

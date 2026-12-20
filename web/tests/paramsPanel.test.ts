@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptySeams, paramsFromResult } from '../src/paramsPanel';
+import { emptySeams, jointName, paramsFromResult } from '../src/paramsPanel';
 
 describe('paramsFromResult', () => {
   it('picks the tunable keys and fills defaults', () => {
@@ -10,8 +10,15 @@ describe('paramsFromResult', () => {
 
 describe('paramsFromResult pin counts', () => {
   it('keeps per-seam pin counts and defaults to 2', () => {
-    expect(paramsFromResult({ pogoPins: [2, 4, 5] }).pogoPins).toEqual([2, 4, 5]);
-    expect(paramsFromResult({}).pogoPins).toEqual([2, 2, 2]);
+    expect(paramsFromResult({ pogoPins: [2, 4, 5, 3, 2, 5] }).pogoPins).toEqual([2, 4, 5, 3, 2, 5]);
+    expect(paramsFromResult({}).pogoPins).toEqual([2, 2, 2, 2, 2, 2]);
+    expect(paramsFromResult({ pogoPins: [2, 4, 5] }).pogoPins).toEqual([2, 2, 2, 2, 2, 2]);
+  });
+});
+
+describe('jointName', () => {
+  it('names the three seams, then the three hinges', () => {
+    expect([0, 1, 2, 3, 4, 5].map(jointName)).toEqual(['seam 1', 'seam 2', 'seam 3', 'hinge 1', 'hinge 2', 'hinge 3']);
   });
 });
 

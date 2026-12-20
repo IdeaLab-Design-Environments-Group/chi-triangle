@@ -5,8 +5,17 @@ function num(v: number | readonly number[] | undefined, fallback: number): numbe
   return typeof v === 'number' ? v : fallback;
 }
 
+const JOINTS = 6;
+const SEAMS = 3;
+
 function seamPins(v: number | readonly number[] | undefined): SeamPins {
-  return Array.isArray(v) && v.length === 3 ? [v[0]!, v[1]!, v[2]!] : [2, 2, 2];
+  const ok = Array.isArray(v) && v.length === JOINTS;
+  const at = (k: number): number => (ok ? (v as readonly number[])[k]! : 2);
+  return [at(0), at(1), at(2), at(3), at(4), at(5)];
+}
+
+export function jointName(joint: number): string {
+  return joint < SEAMS ? `seam ${joint + 1}` : `hinge ${joint - SEAMS + 1}`;
 }
 
 export function paramsFromResult(p: Record<string, number | readonly number[]>): RouteParams {
@@ -26,7 +35,7 @@ export function emptySeams(connectors: readonly Pick<PogoConnector, 'seam'>[], s
   return Array.from({ length: seams }, (_, s) => s).filter((s) => !used.has(s));
 }
 
-// Costs are fixed at the loaded result's values; only the connector size per seam is chosen here.
+// Costs are fixed at the loaded result's values; only the connector size per joint is chosen here.
 export class ParamsPanel {
   private readonly pinSelects: HTMLSelectElement[] = [];
 
@@ -34,7 +43,7 @@ export class ParamsPanel {
     initial.pogoPins.forEach((pins, seam) => {
       const label = document.createElement('label');
       const name = document.createElement('span');
-      name.textContent = `seam ${seam + 1}`;
+      name.textContent = jointName(seam);
       const select = document.createElement('select');
       for (const n of PIN_CHOICES) select.add(new Option(`${n}-pin`, String(n), false, n === pins));
       select.addEventListener('change', () => onChange(this.values()));
@@ -46,6 +55,6 @@ export class ParamsPanel {
 
   values(): RouteParams {
     const pins = this.pinSelects.map((s) => Number(s.value));
-    return { ...this.initial, pogoPins: [pins[0] ?? 2, pins[1] ?? 2, pins[2] ?? 2] };
+    return { ...this.initial, pogoPins: seamPins(pins) };
   }
 }
