@@ -83,6 +83,8 @@ export class FoldedView {
   private faceGroups: THREE.Group[] = [];
   private readonly hingeCables = new THREE.Group();  // rebuilt every fold step
   private result: RouteResult | null = null;
+  private wireObjects: THREE.Object3D[] = [];
+  private wiresVisible = true;
   private fold = 0;
   private target = 1;
   private framed = false;
@@ -144,6 +146,29 @@ export class FoldedView {
     ({ wireRadius: this.wireRadius, holeRadius: this.holeRadius } = cableSizes(r.params));
     this.rebuild();
     if (!this.framed) this.frame(r);
+  }
+
+  // Fold at once, without easing.
+  setFoldNow(t: number): void {
+    this.fold = t;
+    this.target = t;
+    this.applyFold();
+  }
+
+  setWiresVisible(v: boolean): void {
+    this.wiresVisible = v;
+    for (const o of this.wireObjects) o.visible = v;
+    this.hingeCables.visible = v;
+  }
+
+  // Extra objects in folded-pose coordinates, shown with the model.
+  addOverlay(o: THREE.Object3D): void {
+    this.content.add(o);
+  }
+
+  // Height of a cable's centre above the face plane, on top and underneath.
+  cableLevels(): { top: number; bottom: number } {
+    return { top: TILE_THICK + this.wireRadius, bottom: -this.wireRadius };
   }
 
   setTarget(t: number): void {
@@ -246,6 +271,7 @@ export class FoldedView {
       this.addTile(g, f);
       return g;
     });
+    this.wireObjects = [];
     this.addWires(r);
     this.addHoles(r);
     this.addParts(r);
@@ -274,7 +300,12 @@ export class FoldedView {
       const mat = net.name === 'PWR' ? this.materials.pwr : this.materials.gnd;
       r.faces.forEach((_, face) => {
         const chains = wireChains(net.segments, face, levels).map((c) => bumpOver(c, laid[face]!, 2 * this.wireRadius, 3 * this.wireRadius));
-        for (const chain of chains) this.faceGroups[face]!.add(tube(chain, mat, this.wireRadius));
+        for (const chain of chains) {
+          const t = tube(chain, mat, this.wireRadius);
+          t.visible = this.wiresVisible;
+          this.wireObjects.push(t);
+          this.faceGroups[face]!.add(t);
+        }
         laid[face]!.push(...chains);
       });
     }

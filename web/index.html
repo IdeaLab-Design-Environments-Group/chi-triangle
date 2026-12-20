@@ -51,6 +51,20 @@
       <div id="thread-view" class="view" hidden>
         <section id="thread-list" class="pane"><span class="pane-title">how to thread each net</span><div id="thread-steps"></div></section>
         <section id="thread-flat" class="pane"><span class="pane-title">selected cable</span></section>
+        <section id="thread-3d" class="pane">
+          <span class="pane-title">threading, folded</span>
+          <div id="thread-canvas"></div>
+          <div id="thread-ctl">
+            <button id="thread-play" type="button">pause</button>
+            <button id="thread-restart" type="button">restart</button>
+            <select id="thread-speed">
+              <option value="8">slow</option>
+              <option value="20" selected>normal</option>
+              <option value="60">fast</option>
+            </select>
+            <input id="thread-scrub" type="range" min="0" max="1" step="0.1" value="0" />
+          </div>
+        </section>
       </div>
     </main>
     <script type="module" src="/src/main.ts"></script>

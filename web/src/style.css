@@ -40,7 +40,14 @@ main { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px; 
 #tabs button.on { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .view { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; }
 .view[hidden] { display: none; }
+#thread-view { grid-template-columns: minmax(280px, 0.8fr) 1fr 1.2fr; }
 #thread-list { overflow-y: auto; padding: 32px 14px 14px; }
+#thread-canvas { position: absolute; inset: 0; }
+#thread-ctl { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(255, 255, 255, 0.92); border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); font-size: 13px; }
+#thread-ctl input { flex: 1; }
+#thread-ctl button, #thread-ctl select { border: 1px solid #7d889c; border-radius: 8px; background: #fff; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.cable li.now { color: var(--accent-ink); font-weight: 600; }
+.cable.now { border-color: var(--accent); }
 #thread-steps h3 { font-size: 13px; margin: 10px 0 6px; }
 .cable { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin: 6px 0; cursor: pointer; font-size: 12px; }
 .cable.on { border-color: var(--accent); background: #f2f6ff; }

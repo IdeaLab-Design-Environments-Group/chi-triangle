@@ -61,6 +61,8 @@ export function renderThreading(list: HTMLElement, flat: HTMLElement, r: RouteRe
     t.cables.forEach((c, i) => {
       const card = document.createElement('div');
       card.className = 'cable' + (sel.net === t.net && sel.cable === i ? ' on' : '');
+      card.dataset['net'] = t.net;
+      card.dataset['cable'] = String(i);
       const title = document.createElement('div');
       title.className = 'cable-title';
       title.textContent = `cable ${i + 1} · ${c.length.toFixed(1)} mm`;
@@ -80,4 +82,13 @@ export function renderThreading(list: HTMLElement, flat: HTMLElement, r: RouteRe
   if (title) flat.prepend(title);
   const cable = r.threading.find((t) => t.net === sel.net)?.cables[sel.cable];
   if (cable !== undefined) drawHighlight(flat, sel.net, cable);
+}
+
+// Marks the step being threaded now and keeps its cable in view.
+export function markNow(list: HTMLElement, net: string, cable: number, step: number): void {
+  for (const old of list.querySelectorAll('.now')) old.classList.remove('now');
+  const card = list.querySelector<HTMLElement>(`.cable[data-net="${net}"][data-cable="${cable}"]`);
+  if (card === null) return;
+  card.classList.add('now');
+  card.querySelectorAll('li')[step]?.classList.add('now');
 }

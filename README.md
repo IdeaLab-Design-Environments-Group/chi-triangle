@@ -41,7 +41,7 @@ npm run dev      # Vite, proxies /api to the server
 
 Without the server the page loads `web/public/sample-result.json`, which is real `route` output at default params.
 
-The **threading** tab lists, per net, the cables in the order to thread them by hand: each starts at a pad an earlier cable already reached and lists every step (lay on top or underneath, pull through a hole, cross on a pogo pin, solder). Picking a cable highlights it on the flat net. The steps come from `plan_threading` (`core/include/chitri/threading.hpp`), which works on any routed graph and net; only the step labels (part, hole and connector names) come from this board.
+The **threading** tab lists, per net, the cables in the order to thread them by hand: each starts at a pad an earlier cable already reached and lists every step (lay on top or underneath, pull through a hole, cross on a pogo pin, solder). Picking a cable highlights it on the flat net, and the folded model threads the net live: cables grow one after another in that order, down and up through their holes and across the pogo pins, with play, pause, speed and a scrubber. Picking a cable jumps the animation to its start. The steps come from `plan_threading` (`core/include/chitri/threading.hpp`), which works on any routed graph and net; only the step labels (part, hole and connector names) come from this board.
 
 ## Part sizes
 
