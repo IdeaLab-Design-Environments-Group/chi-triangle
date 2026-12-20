@@ -1,18 +1,17 @@
-import { NET_COLOR } from './colors';
-import type { Verification } from './types';
+import { COPPER, HINGE, MASK, NET_COLOR, SEAM } from './colors';
+import type { Layers } from './flatView';
+import type { RouteResult, Verification } from './types';
 
 export function renderBadge(root: HTMLElement, v: Verification): void {
   root.replaceChildren();
   const head = document.createElement('div');
-  const hasShorts = v.shorts.length > 0;
   head.className = `badge ${v.ok ? 'ok' : 'bad'}`;
-  head.textContent = v.ok ? 'verified ok' : hasShorts ? `shorts: ${v.shorts.length}` : 'not connected';
+  head.textContent = v.ok ? 'verified' : v.shorts.length > 0 ? `${v.shorts.length} short(s)` : 'open circuit';
   root.appendChild(head);
   for (const n of v.nets) {
     const row = document.createElement('div');
     row.className = 'net-row';
-    row.style.color = NET_COLOR[n.name];
-    row.textContent = `${n.name}: ${n.reached}/${n.terminals} terminals${n.connected ? '' : ' (open)'}`;
+    row.innerHTML = `<i style="background:${NET_COLOR[n.name]}"></i>${n.name}<span>${n.reached}/${n.terminals}</span>`;
     root.appendChild(row);
   }
   for (const m of [...v.shorts, ...v.messages]) {
@@ -23,28 +22,48 @@ export function renderBadge(root: HTMLElement, v: Verification): void {
   }
 }
 
+export function renderSummary(root: HTMLElement, r: RouteResult): void {
+  const used = (xs: readonly { net: unknown }[]): number => xs.filter((x) => x.net !== null).length;
+  const hinges = r.nets.reduce((n, net) => n + net.segments.filter((s) => s.kind === 'hinge').length, 0);
+  const rows: [string, string][] = [
+    ['wire length', `${r.nets.reduce((n, net) => n + net.length, 0).toFixed(0)} mm`],
+    ['holes used', `${used(r.holes)} / ${r.holes.length}`],
+    ['hinge crossings', String(hinges)],
+    ['pogo pairs used', `${used(r.pogoPairs)} / ${r.pogoPairs.length}`],
+  ];
+  root.innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+}
+
 const LEGEND: readonly { label: string; swatch: string }[] = [
-  { label: 'PWR wire (solid: top, dashed: bottom)', swatch: `<svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" stroke="${NET_COLOR.PWR}" stroke-width="2"/></svg>` },
-  { label: 'GND wire', swatch: `<svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" stroke="${NET_COLOR.GND}" stroke-width="2" stroke-dasharray="6 3"/></svg>` },
-  { label: 'hinge edge', swatch: '<svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" stroke="#2a8a4a" stroke-width="3"/></svg>' },
-  { label: 'seam edge', swatch: '<svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" stroke="#333" stroke-width="1.5" stroke-dasharray="5 3"/></svg>' },
-  { label: 'used hole', swatch: `<svg width="34" height="10"><circle cx="17" cy="5" r="4" fill="${NET_COLOR.PWR}"/></svg>` },
-  { label: 'free hole', swatch: '<svg width="34" height="10"><circle cx="17" cy="5" r="3" fill="none" stroke="#999"/></svg>' },
-  { label: 'hinge slot', swatch: '<svg width="34" height="10"><rect x="13" y="1" width="8" height="8" fill="none" stroke="#2a8a4a" transform="rotate(45 17 5)"/></svg>' },
-  { label: 'pogo pin / pad', swatch: `<svg width="34" height="10"><circle cx="5" cy="5" r="4" fill="${NET_COLOR.GND}"/><line x1="9" y1="5" x2="25" y2="5" stroke="${NET_COLOR.GND}" stroke-dasharray="2 2"/><rect x="25" y="1" width="8" height="8" fill="none" stroke="${NET_COLOR.GND}"/></svg>` },
-  { label: 'field cross', swatch: '<svg width="34" height="10"><line x1="12" y1="5" x2="22" y2="5" stroke="#b9a77a"/><line x1="17" y1="0" x2="17" y2="10" stroke="#b9a77a"/></svg>' },
-  { label: 'lane', swatch: '<svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" stroke="#7aa7a0"/></svg>' },
+  { label: 'PWR wire', swatch: `<i class="bar" style="background:${NET_COLOR.PWR}"></i>` },
+  { label: 'GND wire', swatch: `<i class="bar" style="background:${NET_COLOR.GND}"></i>` },
+  { label: 'hinge', swatch: `<i class="bar" style="background:${HINGE}"></i>` },
+  { label: 'seam', swatch: `<i class="bar dashed" style="border-color:${SEAM}"></i>` },
+  { label: 'LED / pad', swatch: `<i class="chip" style="background:${COPPER}"></i><i class="dot" style="background:${MASK}"></i>` },
+  { label: 'pogo pin → pad', swatch: `<i class="dot" style="background:${NET_COLOR.PWR}"></i><i class="dot" style="background:${MASK}"></i>` },
 ];
 
 export function renderLegend(root: HTMLElement): void {
+  root.innerHTML = LEGEND.map((i) => `<div class="legend-row"><span class="sw">${i.swatch}</span>${i.label}</div>`).join('');
+}
+
+const LAYER_LABELS: Record<keyof Layers, string> = {
+  field: 'cross field',
+  lanes: 'lanes',
+  freeHoles: 'free holes',
+  slots: 'hinge slots',
+  pogoCandidates: 'pogo candidates',
+};
+
+export function renderLayerToggles(root: HTMLElement, layers: Layers, onChange: (next: Layers) => void): void {
   root.replaceChildren();
-  for (const item of LEGEND) {
-    const row = document.createElement('div');
-    row.className = 'legend-row';
-    row.innerHTML = item.swatch;
-    const text = document.createElement('span');
-    text.textContent = item.label;
-    row.appendChild(text);
-    root.appendChild(row);
+  for (const key of Object.keys(LAYER_LABELS) as (keyof Layers)[]) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = layers[key];
+    box.addEventListener('change', () => onChange({ ...layers, [key]: box.checked }));
+    label.append(box, LAYER_LABELS[key]);
+    root.appendChild(label);
   }
 }

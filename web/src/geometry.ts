@@ -1,0 +1,51 @@
+import type { Face, PogoPair, Vec2 } from './types';
+
+export type Tri = readonly [Vec2, Vec2, Vec2];
+
+const SNAP = 1e-3;
+
+// Shrinking about the incentre moves every edge inward by the same distance.
+export function insetTriangle(tri: Tri, gap: number): Tri {
+  const [a, b, c] = tri;
+  const la = Math.hypot(b[0] - c[0], b[1] - c[1]);
+  const lb = Math.hypot(c[0] - a[0], c[1] - a[1]);
+  const lc = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const perimeter = la + lb + lc;
+  const centre: Vec2 = [
+    (la * a[0] + lb * b[0] + lc * c[0]) / perimeter,
+    (la * a[1] + lb * b[1] + lc * c[1]) / perimeter,
+  ];
+  const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+  const scale = Math.max(0, 1 - gap / ((2 * area) / perimeter));
+  const shrink = (p: Vec2): Vec2 => [centre[0] + (p[0] - centre[0]) * scale, centre[1] + (p[1] - centre[1]) * scale];
+  return [shrink(a), shrink(b), shrink(c)];
+}
+
+// Flat strip of the given width along a->b, corners counter-clockwise.
+export function ribbon(a: Vec2, b: Vec2, width: number): readonly [Vec2, Vec2, Vec2, Vec2] | null {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  if (len === 0) return null;
+  const nx = (-dy / len) * (width / 2);
+  const ny = (dx / len) * (width / 2);
+  return [
+    [a[0] - nx, a[1] - ny],
+    [b[0] - nx, b[1] - ny],
+    [b[0] + nx, b[1] + ny],
+    [a[0] + nx, a[1] + ny],
+  ];
+}
+
+// kiri's fold easing: close a fixed share of the remaining gap each frame.
+export function easeToward(current: number, target: number, rate: number): number {
+  const next = current + (target - current) * rate;
+  return Math.abs(target - next) < SNAP ? target : next;
+}
+
+// Height above the pin tile, along its normal, where the pin tip meets its pad when folded.
+export function pinDepth(face: Face, pair: PogoPair): number {
+  const r = face.rotation;
+  const d = [0, 1, 2].map((i) => pair.pos3d[i]! - face.offset[i]!);
+  return r[0][2] * d[0]! + r[1][2] * d[1]! + r[2][2] * d[2]!;
+}

@@ -1,6 +1,20 @@
-import { netColor, NET_COLOR } from './colors';
+import { CLOTH, COPPER, HINGE, IDLE_COLOR, MASK, NET_COLOR, SEAM, TILE, BATTERY } from './colors';
+import { insetTriangle } from './geometry';
 import { el } from './svg';
 import type { Face, RouteResult, Vec2 } from './types';
+
+export interface Layers {
+  field: boolean;
+  lanes: boolean;
+  freeHoles: boolean;
+  slots: boolean;
+  pogoCandidates: boolean;
+}
+
+export const DEFAULT_LAYERS: Layers = { field: false, lanes: false, freeHoles: false, slots: false, pogoCandidates: false };
+
+const TILE_GAP = 0.8;
+const WIRE_WIDTH = 0.6;
 
 function pointsAttr(pts: readonly Vec2[]): string {
   return pts.map(([x, y]) => `${x},${y}`).join(' ');
@@ -10,7 +24,7 @@ function bounds(faces: readonly Face[]): { x: number; y: number; w: number; h: n
   const pts = faces.flatMap((f) => f.flat);
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
-  const pad = 8;
+  const pad = 6;
   const x = Math.min(...xs) - pad;
   const y = Math.min(...ys) - pad;
   return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
@@ -18,33 +32,30 @@ function bounds(faces: readonly Face[]): { x: number; y: number; w: number; h: n
 
 function drawFaces(g: Element, faces: readonly Face[]): void {
   for (const f of faces) {
-    el('polygon', { points: pointsAttr(f.flat), fill: '#f4f1e8', stroke: 'none' }, g);
+    el('polygon', { points: pointsAttr(f.flat), fill: CLOTH }, g);
+    el('polygon', { points: pointsAttr(insetTriangle([f.flat[0], f.flat[1], f.flat[2]], TILE_GAP)), fill: TILE }, g);
+  }
+  for (const f of faces) {
     f.sides.forEach((side, k) => {
       const a = f.flat[k]!;
       const b = f.flat[(k + 1) % 3]!;
       const hinge = side.kind === 'hinge';
-      el(
-        'line',
-        {
-          x1: a[0], y1: a[1], x2: b[0], y2: b[1],
-          stroke: hinge ? '#2a8a4a' : '#333',
-          'stroke-width': hinge ? 1.4 : 0.8,
-          'stroke-dasharray': hinge ? '' : '3 1.5',
-        },
-        g,
-      );
+      el('line', {
+        x1: a[0], y1: a[1], x2: b[0], y2: b[1],
+        stroke: hinge ? HINGE : SEAM, 'stroke-width': hinge ? 0.7 : 0.4,
+        'stroke-dasharray': hinge ? '' : '2 1.2',
+      }, g);
     });
   }
 }
 
 function drawField(g: Element, r: RouteResult): void {
-  const h = 1.6;
+  const h = 1.4;
   for (const s of r.field) {
     for (const d of s.dirs) {
       el('line', {
-        x1: s.pos[0] - d[0] * h, y1: s.pos[1] - d[1] * h,
-        x2: s.pos[0] + d[0] * h, y2: s.pos[1] + d[1] * h,
-        stroke: '#b9a77a', 'stroke-width': 0.35,
+        x1: s.pos[0] - d[0] * h, y1: s.pos[1] - d[1] * h, x2: s.pos[0] + d[0] * h, y2: s.pos[1] + d[1] * h,
+        stroke: '#7f8a99', 'stroke-width': 0.25,
       }, g);
     }
   }
@@ -52,91 +63,77 @@ function drawField(g: Element, r: RouteResult): void {
 
 function drawLanes(g: Element, r: RouteResult): void {
   for (const l of r.lanes) {
-    el('polyline', {
-      points: pointsAttr(l.points), fill: 'none',
-      stroke: l.family === 0 ? '#7aa7a0' : '#a07aa7', 'stroke-width': 0.3, 'stroke-opacity': 0.8,
-    }, g);
+    el('polyline', { points: pointsAttr(l.points), fill: 'none', stroke: '#9fb3c8', 'stroke-width': 0.2 }, g);
   }
 }
 
-function drawHoles(g: Element, r: RouteResult): void {
+function drawHoles(g: Element, r: RouteResult, layers: Layers): void {
   for (const h of r.holes) {
-    const used = h.net !== null;
+    if (h.net === null && !layers.freeHoles) continue;
     el('circle', {
-      cx: h.pos[0], cy: h.pos[1], r: used ? 0.8 : 0.5,
-      fill: used ? netColor(h.net) : 'none', stroke: used ? 'none' : '#999', 'stroke-width': 0.25,
+      cx: h.pos[0], cy: h.pos[1], r: 0.5,
+      fill: h.net === null ? 'none' : '#30343a', stroke: h.net === null ? IDLE_COLOR : 'none', 'stroke-width': 0.15,
     }, g);
   }
+  if (!layers.slots) return;
   for (const s of r.hingeSlots) {
-    const [x, y] = s.pos;
-    el('rect', {
-      x: x - 1, y: y - 1, width: 2, height: 2, fill: 'none',
-      stroke: s.net ? netColor(s.net) : '#2a8a4a', 'stroke-width': 0.4,
-      transform: `rotate(45 ${x} ${y})`,
-    }, g);
+    el('circle', { cx: s.pos[0], cy: s.pos[1], r: 0.6, fill: s.net ? NET_COLOR[s.net] : 'none', stroke: HINGE, 'stroke-width': 0.2 }, g);
   }
 }
 
-function drawPogo(g: Element, r: RouteResult): void {
+function drawPogo(g: Element, r: RouteResult, layers: Layers): void {
   for (const p of r.pogoPairs) {
+    if (p.net === null && !layers.pogoCandidates) continue;
+    const color = p.net ? NET_COLOR[p.net] : IDLE_COLOR;
     const [px, py] = p.pin.pos;
     const [qx, qy] = p.pad.pos;
-    const color = p.net ? NET_COLOR[p.net] : '#666';
-    el('line', { x1: px, y1: py, x2: qx, y2: qy, stroke: color, 'stroke-width': 0.3, 'stroke-dasharray': '1 1' }, g);
-    el('circle', { cx: px, cy: py, r: 1.2, fill: color }, g);
-    el('rect', { x: qx - 1.2, y: qy - 1.2, width: 2.4, height: 2.4, fill: 'none', stroke: color, 'stroke-width': 0.5 }, g);
+    el('line', { x1: px, y1: py, x2: qx, y2: qy, stroke: color, 'stroke-width': 0.2, 'stroke-dasharray': '0.8 0.8', 'stroke-opacity': 0.6 }, g);
+    el('circle', { cx: px, cy: py, r: 0.7, fill: color }, g);
+    el('circle', { cx: qx, cy: qy, r: 0.8, fill: MASK, stroke: color, 'stroke-width': 0.25 }, g);
   }
 }
 
-function drawComponents(g: Element, r: RouteResult): void {
+function drawParts(g: Element, r: RouteResult): void {
   for (const c of r.components) {
     const [x, y] = c.pos;
     if (c.kind === 'battery') {
-      el('rect', { x: x - 8, y: y - 4, width: 16, height: 8, rx: 1, fill: '#e8e8e8', 'fill-opacity': 0.7, stroke: '#444', 'stroke-width': 0.4 }, g);
+      el('circle', { cx: x, cy: y, r: 6, fill: BATTERY, stroke: '#8a8f98', 'stroke-width': 0.3 }, g);
     } else {
-      el('circle', { cx: x, cy: y, r: 2.6, fill: '#fff6c8', stroke: '#444', 'stroke-width': 0.4 }, g);
+      const [p, q] = c.pads;
+      const deg = p && q ? (Math.atan2(p.pos[1] - q.pos[1], p.pos[0] - q.pos[0]) * 180) / Math.PI : 0;
+      el('rect', { x: x - 1.6, y: y - 0.9, width: 3.2, height: 1.8, rx: 0.3, fill: COPPER, transform: `rotate(${deg} ${x} ${y})` }, g);
     }
-    for (const p of c.pads) {
-      el('rect', { x: p.pos[0] - 0.7, y: p.pos[1] - 0.7, width: 1.4, height: 1.4, fill: NET_COLOR[p.net] }, g);
+    for (const pad of c.pads) {
+      el('rect', { x: pad.pos[0] - 0.6, y: pad.pos[1] - 0.6, width: 1.2, height: 1.2, fill: MASK }, g);
     }
-    const ty = y + (c.kind === 'battery' ? 5.6 : 4.2);
-    const t = el('text', {
-      x, y: ty, 'font-size': 2.4, 'text-anchor': 'middle', fill: '#333',
-      transform: `translate(${x} ${ty}) scale(1 -1) translate(${-x} ${-ty})`,
-    }, g);
-    t.textContent = c.id;
   }
 }
 
 function drawWires(g: Element, r: RouteResult): void {
   for (const net of r.nets) {
     for (const s of net.segments) {
-      if (s.kind === 'flip') {
-        el('circle', { cx: s.a.pos[0], cy: s.a.pos[1], r: 1.1, fill: 'none', stroke: NET_COLOR[net.name], 'stroke-width': 0.35 }, g);
-        continue;
-      }
-      if (s.kind === 'pogo') continue;
+      if (s.kind !== 'run' && s.kind !== 'pad') continue;
       el('line', {
         x1: s.a.pos[0], y1: s.a.pos[1], x2: s.b.pos[0], y2: s.b.pos[1],
-        stroke: NET_COLOR[net.name], 'stroke-width': 0.7,
-        'stroke-dasharray': s.side === 'bottom' ? '2 1.2' : '', 'stroke-linecap': 'round',
+        stroke: NET_COLOR[net.name], 'stroke-width': WIRE_WIDTH, 'stroke-linecap': 'round',
+        'stroke-dasharray': s.side === 'bottom' ? '1.5 1' : '',
       }, g);
     }
   }
 }
 
-export function renderFlat(root: HTMLElement, r: RouteResult): void {
+export function renderFlat(root: HTMLElement, r: RouteResult, layers: Layers): void {
   root.replaceChildren();
   const b = bounds(r.faces);
   const svg = el('svg', { viewBox: `${b.x} ${b.y} ${b.w} ${b.h}`, preserveAspectRatio: 'xMidYMid meet' });
   // flat-net y grows upward, SVG downward
   const g = el('g', { transform: `translate(0 ${2 * b.y + b.h}) scale(1 -1)` }, svg);
   drawFaces(g, r.faces);
-  drawField(g, r);
-  drawLanes(g, r);
-  drawComponents(g, r);
+  if (layers.field) drawField(g, r);
+  if (layers.lanes) drawLanes(g, r);
   drawWires(g, r);
-  drawHoles(g, r);
-  drawPogo(g, r);
+  drawHoles(g, r, layers);
+  drawPogo(g, r, layers);
+  drawParts(g, r);
   root.appendChild(svg);
 }

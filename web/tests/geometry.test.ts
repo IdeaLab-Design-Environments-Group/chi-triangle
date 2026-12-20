@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { easeToward, insetTriangle, pinDepth, ribbon } from '../src/geometry';
+import { foldPoint } from '../src/fold';
+import type { Vec2 } from '../src/types';
+import { sample } from './helpers';
+
+function distToLine(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  return Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / Math.hypot(dx, dy);
+}
+
+describe('insetTriangle', () => {
+  const tri: readonly [Vec2, Vec2, Vec2] = [[0, 0], [60, 0], [30, 51.96152422706632]];
+
+  it('moves every edge inward by the gap', () => {
+    const inner = insetTriangle(tri, 0.8);
+    for (let k = 0; k < 3; k++) {
+      const a = tri[k]!;
+      const b = tri[(k + 1) % 3]!;
+      const ia = inner[k]!;
+      const ib = inner[(k + 1) % 3]!;
+      expect(distToLine(ia, a, b)).toBeCloseTo(0.8, 9);
+      expect(distToLine(ib, a, b)).toBeCloseTo(0.8, 9);
+    }
+  });
+
+  it('works for a scalene triangle', () => {
+    const t: readonly [Vec2, Vec2, Vec2] = [[0, 0], [10, 0], [2, 7]];
+    const inner = insetTriangle(t, 0.5);
+    expect(distToLine(inner[0], t[0], t[1])).toBeCloseTo(0.5, 9);
+    expect(distToLine(inner[1], t[1], t[2])).toBeCloseTo(0.5, 9);
+    expect(distToLine(inner[2], t[2], t[0])).toBeCloseTo(0.5, 9);
+  });
+
+  it('returns the triangle unchanged for a zero gap', () => {
+    insetTriangle(tri, 0).forEach((p, i) => {
+      expect(p[0]).toBeCloseTo(tri[i]![0], 12);
+      expect(p[1]).toBeCloseTo(tri[i]![1], 12);
+    });
+  });
+});
+
+describe('ribbon', () => {
+  it('is a quad of the given width around the segment', () => {
+    const q = ribbon([0, 0], [4, 0], 0.6);
+    expect(q).toEqual([[0, -0.3], [4, -0.3], [4, 0.3], [0, 0.3]]);
+  });
+
+  it('returns null for a zero-length segment', () => {
+    expect(ribbon([1, 1], [1, 1], 0.6)).toBeNull();
+  });
+});
+
+describe('easeToward', () => {
+  it('closes a fixed share of the gap and snaps when close', () => {
+    expect(easeToward(0, 1, 0.05)).toBeCloseTo(0.05, 12);
+    expect(easeToward(0.9999, 1, 0.05)).toBe(1);
+    expect(easeToward(1, 0, 0.5)).toBeCloseTo(0.5, 12);
+  });
+
+  it('reaches the target within a few hundred frames', () => {
+    let t = 0;
+    let frames = 0;
+    while (t !== 1 && frames < 1000) {
+      t = easeToward(t, 1, 0.05);
+      frames++;
+    }
+    expect(t).toBe(1);
+    expect(frames).toBeLessThan(300);
+  });
+});
+
+describe('pinDepth', () => {
+  it('puts the pin tip on its pad when folded', () => {
+    for (const p of sample.pogoPairs) {
+      const face = sample.faces[p.pin.face]!;
+      const tip = foldPoint(face, p.pin.pos, 1, pinDepth(face, p));
+      p.pos3d.forEach((v, i) => expect(Math.abs(v - tip[i]!)).toBeLessThan(1e-9));
+    }
+  });
+});

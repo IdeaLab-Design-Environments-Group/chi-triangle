@@ -1,33 +1,58 @@
 import './style.css';
 import { loadInitial, solve } from './api';
-import { renderFlat } from './flatView';
+import { DEFAULT_LAYERS, renderFlat, type Layers } from './flatView';
 import { FoldedView } from './foldedView';
-import { renderBadge, renderLegend } from './info';
+import { renderBadge, renderLayerToggles, renderLegend, renderSummary } from './info';
 import { ParamsPanel, paramsFromResult } from './paramsPanel';
 import type { RouteParams, RouteResult } from './types';
 
-function byId(id: string): HTMLElement {
+function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (node === null) throw new Error(`missing #${id}`);
-  return node;
+  return node as T;
 }
 
 const status = byId('status');
 const flatRoot = byId('flat');
-const folded = new FoldedView(byId('canvas'));
-const foldSlider = byId('fold') as HTMLInputElement;
+const foldSlider = byId<HTMLInputElement>('fold');
 const foldValue = byId('fold-val');
 
+let current: RouteResult | null = null;
+let layers: Layers = DEFAULT_LAYERS;
+let dragging = false;
+
+const folded = new FoldedView(byId('canvas'), (t) => {
+  foldValue.textContent = `${Math.round(t * 100)}%`;
+  if (!dragging) foldSlider.value = String(t);
+});
+
+function drawFlat(): void {
+  if (current === null) return;
+  const title = flatRoot.querySelector('.pane-title');
+  renderFlat(flatRoot, current, layers);
+  if (title) flatRoot.prepend(title);
+}
+
+function showLayers(): void {
+  renderLayerToggles(byId('layers'), layers, (next) => {
+    layers = next;
+    showLayers();
+    drawFlat();
+  });
+}
+
 function show(r: RouteResult): void {
-  renderFlat(flatRoot, r);
+  current = r;
+  drawFlat();
   folded.setResult(r);
   renderBadge(byId('badge'), r.verification);
+  renderSummary(byId('summary'), r);
 }
 
 let latest = 0;
 async function resolve(params: RouteParams): Promise<void> {
   const ticket = ++latest;
-  status.textContent = 'solving...';
+  status.textContent = 'solving…';
   status.className = '';
   try {
     const r = await solve(params);
@@ -41,14 +66,13 @@ async function resolve(params: RouteParams): Promise<void> {
   }
 }
 
-foldSlider.addEventListener('input', () => {
-  const t = Number(foldSlider.value);
-  foldValue.textContent = t.toFixed(2);
-  folded.setFold(t);
-});
+foldSlider.addEventListener('pointerdown', () => (dragging = true));
+foldSlider.addEventListener('pointerup', () => (dragging = false));
+foldSlider.addEventListener('input', () => folded.setTarget(Number(foldSlider.value)));
+byId('refold').addEventListener('click', () => folded.replay());
 
 renderLegend(byId('legend'));
+showLayers();
 const initial = await loadInitial();
 new ParamsPanel(byId('params'), paramsFromResult(initial.params), (p) => void resolve(p));
-folded.setFold(Number(foldSlider.value));
 show(initial);

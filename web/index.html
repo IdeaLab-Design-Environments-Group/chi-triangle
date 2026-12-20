@@ -7,17 +7,39 @@
   </head>
   <body>
     <aside id="controls">
-      <h1>chitriangle</h1>
-      <div id="badge"></div>
-      <div id="params"></div>
-      <div id="status"></div>
-      <div id="legend"></div>
+      <header>
+        <h1>chitriangle</h1>
+        <div id="badge"></div>
+      </header>
+      <section>
+        <h2>result</h2>
+        <div id="summary"></div>
+      </section>
+      <section>
+        <h2>parameters</h2>
+        <div id="params"></div>
+        <div id="status"></div>
+      </section>
+      <section>
+        <h2>show on net</h2>
+        <div id="layers"></div>
+      </section>
+      <section>
+        <h2>legend</h2>
+        <div id="legend"></div>
+      </section>
     </aside>
     <main>
-      <section id="flat"></section>
-      <section id="folded">
-        <label id="fold-ctl">fold <input id="fold" type="range" min="0" max="1" step="0.01" value="1" /><span id="fold-val">1.00</span></label>
+      <section id="flat" class="pane"><span class="pane-title">flat net</span></section>
+      <section id="folded" class="pane">
+        <span class="pane-title">folded</span>
         <div id="canvas"></div>
+        <div id="fold-ctl">
+          <label for="fold">fold</label>
+          <input id="fold" type="range" min="0" max="1" step="0.01" value="1" />
+          <output id="fold-val">0%</output>
+          <button id="refold" type="button">replay fold</button>
+        </div>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
