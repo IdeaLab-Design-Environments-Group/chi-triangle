@@ -23,8 +23,6 @@ h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: 
 #summary div { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; }
 #summary span { color: var(--muted); }
 #summary b { font-weight: 600; font-variant-numeric: tabular-nums; }
-#params label { display: grid; grid-template-columns: 72px 1fr 38px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
-#params output, #params span:last-child { color: var(--accent-ink); font-variant-numeric: tabular-nums; text-align: right; }
 input[type='range'] { accent-color: var(--accent); width: 100%; }
 #status { margin-top: 8px; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
 #status.error { color: #c0392b; font-family: ui-monospace, monospace; }

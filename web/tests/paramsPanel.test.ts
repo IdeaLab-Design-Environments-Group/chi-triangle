@@ -1,22 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { debounce, emptySeams, L_CHOICES, paramsFromResult } from '../src/paramsPanel';
-
-describe('debounce', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  it('fires once with the last arguments', () => {
-    const fn = vi.fn();
-    const d = debounce(fn, 100);
-    d(1);
-    d(2);
-    vi.advanceTimersByTime(99);
-    expect(fn).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(fn).toHaveBeenCalledTimes(1);
-    expect(fn).toHaveBeenCalledWith(2);
-  });
-});
+import { describe, expect, it } from 'vitest';
+import { emptySeams, paramsFromResult } from '../src/paramsPanel';
 
 describe('paramsFromResult', () => {
   it('picks the tunable keys and fills defaults', () => {
@@ -45,10 +28,5 @@ describe('sizes from parts', () => {
     const p = paramsFromResult({ wirePitch: 3, pogoPitch: 2, holeDiameter: 1 });
     expect(p).not.toHaveProperty('wirePitch');
     expect(p).not.toHaveProperty('pogoPitch');
-  });
-
-  it('offers only edge lengths the coin-cell holder fits in', () => {
-    expect(L_CHOICES[0]).toBeGreaterThanOrEqual(50);
-    expect(L_CHOICES).toContain(60);
   });
 });

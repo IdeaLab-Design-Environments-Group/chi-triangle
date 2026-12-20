@@ -76,5 +76,5 @@ byId('refold').addEventListener('click', () => folded.replay());
 renderLegend(byId('legend'));
 showLayers();
 const initial = await loadInitial();
-new ParamsPanel(byId('params'), byId('pins'), paramsFromResult(initial.params), (p) => void resolve(p));
+new ParamsPanel(byId('pins'), paramsFromResult(initial.params), (p) => void resolve(p));
 show(initial);
