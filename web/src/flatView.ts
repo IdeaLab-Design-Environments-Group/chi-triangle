@@ -1,5 +1,5 @@
 import { BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, IDLE_COLOR, MAGNET, MASK, NET_COLOR, SEAM, TILE } from './colors';
-import { cableSizes, insetTriangle, magnetOffset, padOutline, partOutline, stadium } from './geometry';
+import { bodyOutline, cableSizes, insetTriangle, magnetOffset, padOutline, stadium } from './geometry';
 import { el } from './svg';
 import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
 
@@ -116,7 +116,7 @@ function drawParts(g: Element, r: RouteResult): void {
   for (const c of r.components) {
     const battery = c.kind === 'battery';
     el('polygon', {
-      points: pointsAttr(partOutline(c)), fill: battery ? 'none' : COPPER,
+      points: pointsAttr(bodyOutline(c)), fill: battery ? 'none' : COPPER,
       stroke: battery ? '#8a8f98' : 'none', 'stroke-width': 0.3,
     }, g);
     if (battery) el('circle', { cx: c.pos[0], cy: c.pos[1], r: CR2032_RADIUS, fill: BATTERY, 'fill-opacity': 0.6 }, g);

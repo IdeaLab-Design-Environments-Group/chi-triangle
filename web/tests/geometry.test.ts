@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, partOutline, cableSizes, bumpOver } from '../src/geometry';
+import { easeToward, heightAbove, hingeArc, insetTriangle, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, cableSizes, bumpOver, bodyOutline } from '../src/geometry';
 import { foldPoint } from '../src/fold';
 import type { Segment, Vec2, Vec3 } from '../src/types';
 import { sample } from './helpers';
@@ -228,19 +228,7 @@ describe('heightAbove', () => {
   });
 });
 
-describe('partOutline', () => {
-  it('is the footprint rectangle turned to the part axis', () => {
-    const c = { pos: [10, 5] as Vec2, axis: [0, 1] as Vec2, body: [4, 2] as Vec2 };
-    const corners = partOutline(c);
-    expect(corners).toHaveLength(4);
-    const xs = corners.map((p) => p[0]);
-    const ys = corners.map((p) => p[1]);
-    expect(Math.min(...xs)).toBeCloseTo(9);
-    expect(Math.max(...xs)).toBeCloseTo(11);
-    expect(Math.min(...ys)).toBeCloseTo(3);
-    expect(Math.max(...ys)).toBeCloseTo(7);
-  });
-
+describe('padOutline', () => {
   it('turns each pad with its part', () => {
     const c = { pos: [0, 0] as Vec2, axis: [0, 1] as Vec2, body: [4, 2] as Vec2 };
     const pad = padOutline(c, { pos: [0, 1.7] as Vec2, size: [1.4, 1.7] as Vec2 });
@@ -282,5 +270,34 @@ describe('bumpOver', () => {
   it('leaves a cable that crosses nothing, or a cable on the other side, unchanged', () => {
     expect(bumpOver([[0, 5, 2], [8, 5, 2]], under, 1.6, 3)).toEqual([[0, 5, 2], [8, 5, 2]]);
     expect(bumpOver([[0, 0, -2], [20, 0, -2]], under, 1.6, 3)).toEqual([[0, 0, -2], [20, 0, -2]]);
+  });
+});
+
+describe('bodyOutline', () => {
+  const local = (c: { pos: Vec2; axis: Vec2 }, p: Vec2): Vec2 => {
+    const d: Vec2 = [p[0] - c.pos[0], p[1] - c.pos[1]];
+    return [d[0] * c.axis[0] + d[1] * c.axis[1], -d[0] * c.axis[1] + d[1] * c.axis[0]];
+  };
+
+  it('spans an LED package between its pads only, leaving the pads bare', () => {
+    const c = {
+      kind: 'led' as const, pos: [5, 5] as Vec2, axis: [0, 1] as Vec2, body: [5.2, 2.2] as Vec2,
+      pads: [{ pos: [5, 3.3] as Vec2, size: [1.4, 1.7] as Vec2, round: false }, { pos: [5, 6.7] as Vec2, size: [1.4, 1.7] as Vec2, round: false }],
+    };
+    const pts = bodyOutline(c).map((p) => local(c, p));
+    expect(Math.min(...pts.map((p) => p[0]))).toBeCloseTo(-1.0);
+    expect(Math.max(...pts.map((p) => p[0]))).toBeCloseTo(1.0);
+    expect(Math.max(...pts.map((p) => p[1]))).toBeCloseTo(0.85);
+  });
+
+  it('runs a holder from the inner edge of its + tab to the far end of the footprint', () => {
+    const c = {
+      kind: 'battery' as const, pos: [0, 0] as Vec2, axis: [1, 0] as Vec2, body: [25.73, 16.04] as Vec2,
+      pads: [{ pos: [-11.45, 0] as Vec2, size: [2.5, 6] as Vec2, round: false }, { pos: [0, 0] as Vec2, size: [17.8, 17.8] as Vec2, round: true }],
+    };
+    const pts = bodyOutline(c).map((p) => local(c, p));
+    expect(Math.min(...pts.map((p) => p[0]))).toBeCloseTo(-10.2);
+    expect(Math.max(...pts.map((p) => p[0]))).toBeCloseTo(12.865);
+    expect(Math.max(...pts.map((p) => p[1]))).toBeCloseTo(8.02);
   });
 });

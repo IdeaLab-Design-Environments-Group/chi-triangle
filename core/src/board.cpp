@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace chitri {
@@ -15,6 +16,75 @@ constexpr double slot_gap_pitches = 0.8;    // min spacing of hinge slots along 
 constexpr double slot_end_margin = 2.0;     // mm kept free at each end of a hinge
 
 bool is_pad(node_kind k) { return k == node_kind::led_pad || k == node_kind::battery_pad; }
+
+constexpr double coin_cell_radius = 10.0;  // CR2032: 20 mm across
+
+double to_segment(const vec2& p, const vec2& a, const vec2& b)
+{
+    const vec2 d = b - a;
+    const double t = d.squaredNorm() > 0 ? std::clamp((p - a).dot(d) / d.squaredNorm(), 0.0, 1.0) : 0.0;
+    return (p - (a + t * d)).norm();
+}
+
+struct box {
+    vec2 lo;
+    vec2 hi;
+};
+
+// Part body a cable on top must keep clear of, in the part frame (x along the axis).
+// LED: the package between its pads. Holder: from the + tab's inner edge to the far end.
+box part_body(const part& pt)
+{
+    if (pt.kind == part_kind::battery) {
+        double tab_inner = -pt.body.x() / 2;
+        for (const part_pad& pad : pt.pads)
+            if (!pad.round) tab_inner = (pad.pos - pt.pos).dot(pt.axis) + pad.size.x() / 2;
+        return {{tab_inner, -pt.body.y() / 2}, {pt.body.x() / 2, pt.body.y() / 2}};
+    }
+    double inner = std::numeric_limits<double>::infinity();
+    double half_height = 0;
+    for (const part_pad& pad : pt.pads) {
+        inner = std::min(inner, std::abs((pad.pos - pt.pos).dot(pt.axis)) - pad.size.x() / 2);
+        half_height = std::max(half_height, pad.size.y() / 2);
+    }
+    return {{-inner, -half_height}, {inner, half_height}};
+}
+
+// Segment a-b against the open box lo < p < hi (Liang-Barsky).
+bool crosses_box(const vec2& a, const vec2& b, const box& bx)
+{
+    double t0 = 0;
+    double t1 = 1;
+    const vec2 d = b - a;
+    for (int k = 0; k < 2; ++k) {
+        const double lo = bx.lo[k] - a[k];
+        const double hi = bx.hi[k] - a[k];
+        if (std::abs(d[k]) < 1e-12) {
+            if (lo >= 0 || hi <= 0) return false;
+            continue;
+        }
+        const double ta = lo / d[k];
+        const double tb = hi / d[k];
+        t0 = std::max(t0, std::min(ta, tb));
+        t1 = std::min(t1, std::max(ta, tb));
+    }
+    return t0 < t1;
+}
+
+// A cable on top keeps a cable radius off the coin cell, the holder and LED packages.
+// An LED's pads sit right at its package, so there it keeps the radius only to the sides.
+bool over_part(const part& pt, const vec2& a, const vec2& b, double radius)
+{
+    const bool battery = pt.kind == part_kind::battery;
+    if (battery && to_segment(pt.pos, a, b) < coin_cell_radius + radius) return true;
+    box bx = part_body(pt);
+    const vec2 grow(battery ? radius : 0.0, radius);
+    bx.lo -= grow;
+    bx.hi += grow;
+    const vec2 across(-pt.axis.y(), pt.axis.x());
+    const auto local = [&](const vec2& p) { return vec2((p - pt.pos).dot(pt.axis), (p - pt.pos).dot(across)); };
+    return crosses_box(local(a), local(b), bx);
+}
 
 vec2 centroid(const face& f) { return (f.flat[0] + f.flat[1] + f.flat[2]) / 3; }
 
@@ -156,8 +226,12 @@ public:
         });
         for (part& pt : b_.parts)
             for (const part_pad& pad : pt.pads) {
-                const node_kind kind = pt.kind == part_kind::battery ? node_kind::battery_pad : node_kind::led_pad;
-                const int v = add_node(kind, pt.face, layer_side::top, pad.pos, new_resource());
+                const bool battery = pt.kind == part_kind::battery;
+                const node_kind kind = battery ? node_kind::battery_pad : node_kind::led_pad;
+                // a pad under the cell is soldered from underneath, through the tile
+                const bool under_cell = battery && (pad.pos - pt.pos).norm() < coin_cell_radius;
+                const int v = add_node(kind, pt.face, under_cell ? layer_side::bottom : layer_side::top, pad.pos,
+                                       new_resource());
                 pt.pad_nodes.push_back(v);
                 (pad.net == pwr_net ? pwr : gnd).nodes.push_back(v);
             }
@@ -177,6 +251,12 @@ public:
                 if (a.resource == c.resource) continue;  // the two ends of one hole or slot
                 const vec2 d = c.pos - a.pos;
                 const double len = d.norm();
+                if (a.side == layer_side::top &&
+                    std::any_of(b_.parts.begin(), b_.parts.end(),
+                                [&](const part& pt) {
+                                    return pt.face == a.face && over_part(pt, a.pos, c.pos, p_.cableDiameter / 2);
+                                }))
+                    continue;
                 if (len <= 0 || len > p_.maxRun) continue;
                 const bool pad = is_pad(a.kind) || is_pad(c.kind);
                 add_edge(i, j, pad ? edge_kind::pad : edge_kind::run, a.side, len,

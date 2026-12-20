@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
 import { facePose } from './fold';
-import { bumpOver, cableSizes, easeToward, hingeArc, insetTriangle, magnetOffset, padOutline, partOutline, roundCorners, stadium, wireChains } from './geometry';
+import { bodyOutline, bumpOver, cableSizes, easeToward, hingeArc, insetTriangle, magnetOffset, padOutline, roundCorners, stadium, wireChains } from './geometry';
 import type { Face, Housing, PogoConnector, RouteResult, Segment, Vec2, Vec3 } from './types';
 
 const TILE_THICK = 1.5;
@@ -297,7 +297,7 @@ export class FoldedView {
       const g = this.faceGroups[c.face]!;
       const battery = c.kind === 'battery';
       const height = battery ? HOLDER_HEIGHT : LED_HEIGHT;
-      g.add(prism(partOutline(c), top, top + height, battery ? this.materials.housingFemale : this.materials.copper));
+      g.add(prism(bodyOutline(c), top, top + height, battery ? this.materials.housingFemale : this.materials.copper));
       if (battery) {
         const geo = new THREE.CylinderGeometry(CR2032_RADIUS, CR2032_RADIUS, CR2032_HEIGHT, 48);
         geo.rotateX(Math.PI / 2);

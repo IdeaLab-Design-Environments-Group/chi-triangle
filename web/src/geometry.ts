@@ -189,9 +189,29 @@ function fromPart(c: Placed, x: number, y: number): Vec2 {
   return [c.pos[0] + ax * x - ay * y, c.pos[1] + ay * x + ax * y];
 }
 
-export function partOutline(c: Placed): Vec2[] {
-  const [w, h] = [c.body[0] / 2, c.body[1] / 2];
-  return [fromPart(c, -w, -h), fromPart(c, w, -h), fromPart(c, w, h), fromPart(c, -w, h)];
+interface BodyPart extends Placed {
+  kind: 'led' | 'battery';
+  pads: readonly { pos: Vec2; size: Vec2; round: boolean }[];
+}
+
+// The rigid body the router keeps cables off, as in the core: an LED package between its pads,
+// a holder from the inner edge of its + tab to the far end of the footprint.
+export function bodyOutline(c: BodyPart): Vec2[] {
+  const along = (p: Vec2): number => (p[0] - c.pos[0]) * c.axis[0] + (p[1] - c.pos[1]) * c.axis[1];
+  let lo: number;
+  let hi: number;
+  let half: number;
+  if (c.kind === 'battery') {
+    const tab = c.pads.find((p) => !p.round);
+    lo = tab ? along(tab.pos) + tab.size[0] / 2 : -c.body[0] / 2;
+    hi = c.body[0] / 2;
+    half = c.body[1] / 2;
+  } else {
+    hi = Math.min(...c.pads.map((p) => Math.abs(along(p.pos)) - p.size[0] / 2));
+    lo = -hi;
+    half = Math.max(...c.pads.map((p) => p.size[1] / 2));
+  }
+  return [fromPart(c, lo, -half), fromPart(c, hi, -half), fromPart(c, hi, half), fromPart(c, lo, half)];
 }
 
 // Pad rectangle at its own position, turned with the part.

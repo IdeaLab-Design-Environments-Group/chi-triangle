@@ -38,6 +38,8 @@ private:
     std::vector<int> parent_;
 };
 
+bool is_pad_kind(node_kind k) { return k == node_kind::led_pad || k == node_kind::battery_pad; }
+
 bool valid_node(const routing_graph& g, int v) { return v >= 0 && v < static_cast<int>(g.nodes.size()); }
 
 // A cable runs straight and bends only where it is locked, so a run into a hole goes through it.
@@ -74,8 +76,14 @@ int check_cables(const routing_graph& g, const std::vector<terminal_set>& termin
             if (i < 0 || i >= static_cast<int>(g.edges.size())) continue;
             const edge& e = g.edges[i];
             if (e.kind == edge_kind::through) continue;
-            if (e.kind == edge_kind::pad && e.side != layer_side::top) {
-                messages.push_back(r.net + ": pad link " + std::to_string(i) + " does not reach its pad on top");
+            // pads sit on top unless the board placed one underneath
+            layer_side pad_side = layer_side::top;
+            for (const int v : {e.a, e.b})
+                if (valid_node(g, v) && is_pad_kind(g.nodes[v].kind) && g.nodes[v].side != layer_side::none)
+                    pad_side = g.nodes[v].side;
+            if (e.kind == edge_kind::pad && e.side != pad_side) {
+                messages.push_back(r.net + ": pad link " + std::to_string(i) + " does not reach its pad on " +
+                                   (pad_side == layer_side::top ? "top" : "the underside"));
                 ++problems;
             }
             for (const int v : {e.a, e.b})

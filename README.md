@@ -56,7 +56,7 @@ Physical sizes come from real parts, not free parameters. `route` reads them at 
 - `cableAwg` accepts only 22.
 - No hole is placed under a part's courtyard.
 - The UI has no parameter sliders. The only control is the connector size per seam. Sizes come from the parts, and the cost weights are fixed at their tuned defaults; both can still be set through `route --params`. Below 50 mm the CR2032 holder does not fit on the centre face.
-- **Cables go round parts.** A cable on top never passes over the coin cell (20 mm) or across an LED package between its pads. The holder's − pad lies under the cell, so its cable is soldered from underneath, coming up through the tile.
+- **Cables go round parts.** Parts are rigid bodies. A cable on top keeps one cable radius off the coin cell (20 mm), the holder body (from the inner edge of the + tab to the far end of the footprint) and the sides of each LED package (between its pads). The viewer draws these same bodies. The holder's − pad lies under the cell, so its cable is soldered from underneath, coming up through the tile.
 - Not from a part: the LED body height (0.9 mm) and holder height (1.0 mm) in the 3D view, `holeClearance`, `holeWeb`, and the pogo housing sizes below. The CR2032 cell is drawn at its standard 20 × 3.2 mm.
 
 ## Results at default params (L = 60 mm, 2-pin connectors)

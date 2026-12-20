@@ -73,6 +73,59 @@ TEST_F(BoardTest, PartsTakeTheirPadsFromFootprints)
     }
 }
 
+// Distance from p to segment a-b.
+double to_segment(const chitri::vec2& p, const chitri::vec2& a, const chitri::vec2& b)
+{
+    const chitri::vec2 d = b - a;
+    const double t = std::clamp((p - a).dot(d) / d.squaredNorm(), 0.0, 1.0);
+    return (p - (a + t * d)).norm();
+}
+
+// Cables on top go round parts with a cable radius to spare: never into the holder or the
+// coin cell, never across an LED package between its pads.
+TEST_F(BoardTest, NoCableRunsOverAPart)
+{
+    const auto& g = b().graph;
+    const double r = b().params.cableDiameter / 2;
+    int checked = 0;
+    for (const auto& e : g.edges) {
+        if ((e.kind != chitri::edge_kind::run && e.kind != chitri::edge_kind::pad) || e.side != chitri::layer_side::top)
+            continue;
+        const auto& a = g.nodes[e.a];
+        const auto& c = g.nodes[e.b];
+        for (const auto& pt : b().parts) {
+            if (pt.face != a.face) continue;
+            ++checked;
+            const chitri::vec2 across(-pt.axis.y(), pt.axis.x());
+            const bool battery = pt.kind == chitri::part_kind::battery;
+            if (battery) EXPECT_GT(to_segment(pt.pos, a.pos, c.pos), 10.0 + r - 1e-9);
+            // holder body from the + tab's inner edge to the far end; LED package between its pads
+            const double lo = battery ? -10.2 - r : -1.0;
+            const double hi = battery ? pt.body.x() / 2 + r : 1.0;
+            const double half = battery ? pt.body.y() / 2 + r : 0.85 + r;
+            for (int k = 0; k <= 200; ++k) {
+                const chitri::vec2 q = a.pos + (c.pos - a.pos) * (k / 200.0) - pt.pos;
+                const double x = q.dot(pt.axis);
+                EXPECT_FALSE(x > lo + 1e-9 && x < hi - 1e-9 && std::abs(q.dot(across)) < half - 1e-9) << pt.id;
+            }
+        }
+    }
+    EXPECT_GT(checked, 0);
+}
+
+// The - pad lies under the cell, so its cable comes up through the tile from underneath.
+TEST_F(BoardTest, PadsUnderTheCellAreReachedFromUnderneath)
+{
+    for (const auto& pt : b().parts) {
+        if (pt.kind != chitri::part_kind::battery) continue;
+        for (std::size_t i = 0; i < pt.pads.size(); ++i) {
+            const auto& n = b().graph.nodes[pt.pad_nodes[i]];
+            const bool under = (pt.pads[i].pos - pt.pos).norm() < 10.0;
+            EXPECT_EQ(n.side, under ? chitri::layer_side::bottom : chitri::layer_side::top) << pt.pads[i].net;
+        }
+    }
+}
+
 TEST_F(BoardTest, NoHoleUnderAPart)
 {
     const chitri::params p;
