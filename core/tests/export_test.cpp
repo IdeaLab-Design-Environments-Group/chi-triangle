@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 #include <set>
 #include <string>
 
@@ -88,14 +90,42 @@ TEST_F(ExportTest, VerificationAndStatsCopied)
     EXPECT_EQ(j()["stats"]["fieldMethod"], "integrated");
 }
 
-TEST_F(ExportTest, SegmentSidesOnlyOnRunsAndPads)
+TEST_F(ExportTest, SegmentSidesOnRunsPadsAndHinges)
 {
     for (const auto& n : j()["nets"]) {
         for (const auto& seg : n["segments"]) {
             const std::string kind = seg["kind"];
-            EXPECT_EQ(seg["side"].is_null(), kind != "run" && kind != "pad") << kind;
+            EXPECT_EQ(seg["side"].is_null(), kind == "through" || kind == "pogo") << kind;
         }
         EXPECT_GT(n["length"].get<double>(), 0.0);
+    }
+}
+
+TEST_F(ExportTest, HolePathsListEveryUsedHoleInStitchOrder)
+{
+    for (const auto& n : j()["nets"]) {
+        const std::string name = n["name"];
+        std::set<int> listed;
+        ASSERT_FALSE(n["holePaths"].empty()) << name;
+        for (const auto& path : n["holePaths"]) {
+            ASSERT_FALSE(path.empty());
+            for (std::size_t k = 0; k < path.size(); ++k) {
+                const int h = path[k];
+                listed.insert(h);
+                // neighbours in a path are one stitch apart on one face
+                if (k == 0) continue;
+                const auto& a = j()["holes"][path[k - 1].get<int>()];
+                const auto& b = j()["holes"][h];
+                if (a["face"] != b["face"]) continue;
+                const double dx = a["pos"][0].get<double>() - b["pos"][0].get<double>();
+                const double dy = a["pos"][1].get<double>() - b["pos"][1].get<double>();
+                EXPECT_LE(std::hypot(dx, dy), chitri::params{}.maxStitch + 1e-9);
+            }
+        }
+        std::set<int> used;
+        for (const auto& h : j()["holes"])
+            if (h["net"] == name) used.insert(h["id"].get<int>());
+        EXPECT_EQ(listed, used) << name;
     }
 }
 

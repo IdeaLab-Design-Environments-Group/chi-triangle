@@ -45,8 +45,13 @@ struct terminal_set {
     std::vector<int> nodes;
 };
 
-// length * (1 + wField sin^2(2 theta)), plus wHinge per hinge crossing and wPogo per pogo edge
+// length * (1 + wField sin^2(2 theta)), plus wHinge per hinge crossing, wPogo per pogo edge and
+// wThrough per pass through a hole
 double edge_cost(const edge& e, const params& p);
+
+// Per node, its through edge or -1. A wire reaching such a node along any other edge must pass
+// through there, so routes alternate sides like a running stitch.
+std::vector<int> through_edges(const routing_graph& g);
 
 }  // namespace chitri
 

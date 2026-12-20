@@ -1,6 +1,6 @@
 # chitriangle
 
-Prototype of field-priced wire and pogo routing on a tetrahedron net. The net is one large triangle split into a centre face and three flaps, with three hinges and three seams. The circuit is 12 LEDs (3 per face) and a battery on the centre face, wired as two nets, PWR and GND. The fabrication model is rigid tiles on tulle, with insulated wires stitched through holes and pogo pin pairs across the seams. Only the folded state has to be connected.
+Prototype of field-priced wire and pogo routing on a tetrahedron net. The net is one large triangle split into a centre face and three flaps, with three hinges and three seams. The circuit is 12 LEDs (3 per face) and a battery on the centre face, wired as two nets, PWR and GND. The fabrication model is rigid tiles on tulle, with insulated wires stitched through holes and magnetic pogo connectors across the seams. A wire is a running stitch: it runs along the top of a tile, goes down through a hole, runs along the underside against the tulle, and comes back up through the next hole. Only the folded state has to be connected; nothing checks or constrains the flat state.
 
 - `core/`: C++ geometry and routing, plus the `route` CLI.
 - `web/`: TypeScript viewer (Vite, SVG flat view, three.js folded view).
@@ -39,17 +39,17 @@ npm run server   # :8787; CHITRI_ROUTE overrides the binary path
 npm run dev      # Vite, proxies /api to the server
 ```
 
-Without the server the page loads `web/public/sample-result.json`, which is real `route` output at default params.
+Without the server the page loads `web/public/sample-result.json`, which is real `route` output at `wPogo` = 0.
 
-## Results at default params (L = 60 mm)
+## Results at default params (L = 60 mm, 2-pin connectors)
 
-| wPogo | verified | PathFinder iterations | pogo edges (PWR/GND) | hinge crossings (PWR/GND) |
-|------:|:--------:|:---------------------:|:--------------------:|:-------------------------:|
-| 0.1   | yes      | 4                     | 5 / 6                | 4 / 3                     |
-| 20    | yes      | 5                     | 1 / 2                | 5 / 6                     |
-| 1000  | yes      | 7                     | 0 / 0                | 5 / 6                     |
+| wPogo | verified | PathFinder iterations | pogo edges (PWR/GND) | hinge crossings (PWR/GND) | throughs (PWR/GND) |
+|------:|:--------:|:---------------------:|:--------------------:|:-------------------------:|:------------------:|
+| 0.1   | yes      | 3                     | 2 / 2                | 6 / 6                     | 49 / 45            |
+| 20    | yes      | 2                     | 1 / 1                | 6 / 6                     | 51 / 49            |
+| 1000  | yes      | 2                     | 0 / 0                | 6 / 6                     | 56 / 53            |
 
-Each face gets about 210 holes and all four faces integrate without the fallback. A full `route` run takes about 0.05 s.
+Each face gets about 210 holes and all four faces integrate without the fallback. Stitches average about 4.5 mm, and the longest are 9 mm (`maxStitch`). A full `route` run takes about 0.05 s.
 
 ## Deviations from the brief
 
@@ -68,9 +68,11 @@ Each face gets about 210 holes and all four faces integrate without the fallback
   - A pin stands normal to its flap, so its pad lands `pogoPinSetback / cos(70.5°)` (9 mm at default) in from the seam. On each flap that female housing shares the apex corner with the other seam's male housing. With the 5 mm placeholder width, some seams get no connector, and the UI says so. At 3.5 mm, every seam fits 2 to 5 pins.
   - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`). No datasheet has been chosen yet.
 - **Lanes are contoured directly.** Lanes are integer level sets of the `integrate()` corner functions, contoured per triangle; `branched_isolines` is not used. Holes are the points where both functions are integers. The lattice fallback (aligned to the mean field direction) is implemented and tested, but it is not triggered at default params. `stats.fieldMethod` reports which one ran.
-- **Runs join any two holes on a face within 1.5 × wirePitch**, diagonals included, instead of only lane neighbours. The `sin²(2θ)` field term makes off-lane runs cost more, so the router follows lanes anyway.
-- **Only holes, hinge slots and pogo pairs are exclusive.** Insulated wires may cross on a tile surface. As a result, flips through a hole currently never pay off, and every route stays on the top side. Side labels are still modelled and exported.
-- **Hinge slots** are the lane ends from both faces of a hinge, merged at least 0.8 × wirePitch apart and kept 2 mm from the hinge ends.
+- **Stitches join any two holes on a face from `wirePitch` to `maxStitch` apart**, not only lane neighbours. The `sin²(2θ)` field term makes off-lane stitches cost more. Integrated lane spacing is `wirePitch` only to within floating-point noise, so the minimum is `wirePitch − 0.05 mm`.
+- **The running stitch is enforced in the router's search state**, not by graph shape. At any node with a through edge, a wire that arrived along a stitch must pass through next, and one that just passed through may not pass back. Trees grow from nodes that already have their through edge, so branches keep the rule. The verifier checks it again on the result, along with pads being reached on top.
+- **Hinge slots are one resource with a top and a bottom crossing.** Slot nodes link to holes on their own side within 1.5 × `wirePitch`. Pogo pins take a wire on either side of their tile.
+- **`holePaths`** gives each net's tree as chains between pads and branch points, with each chain's hole ids in stitch order. A net is a tree, not a single path.
+- **Hinge slot positions** are the lane ends from both faces of a hinge, merged at least 0.8 × wirePitch apart and kept 2 mm from the hinge ends.
 - **Parts.** LEDs sit `ledInset` of the way from each face's centroid towards each corner, and the battery sits at the centre face's centroid. Each part is oriented along the local field. Pads link to holes on the top side only.
 - **Router node cost** is charged on entering a node: `(edge_cost + history) × (1 + presentFactor × other nets on that resource)`.
 - **Viewer.** The viewer lifts wires ±0.25 mm off the faces in 3D so that top and bottom are visible. The browser rendering itself has not been checked visually.

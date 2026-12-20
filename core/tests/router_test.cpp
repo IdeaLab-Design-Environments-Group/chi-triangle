@@ -135,4 +135,26 @@ TEST(RouteNets, UnreachableTerminalIsLeftOut)
     EXPECT_EQ(sorted(res.nets[0].edges), sorted({id.sa, id.at}));
 }
 
+TEST(RouteNets, StitchPassesThroughEveryHole)
+{
+    fx::stitch_ids id{};
+    const auto pr = fx::stitch(id);
+    const auto res = chitri::route_nets(pr.g, pr.terminals, chitri::params{});
+    ASSERT_TRUE(res.converged);
+    auto edges = res.nets[0].edges;
+    std::sort(edges.begin(), edges.end());
+    std::vector<int> want{id.pad_a, id.through1, id.bottom_run, id.through2, id.pad_b};
+    std::sort(want.begin(), want.end());
+    EXPECT_EQ(edges, want);
+}
+
+TEST(RouteNets, StitchWithoutUndersideRunCannotConnect)
+{
+    fx::stitch_ids id{};
+    auto pr = fx::stitch(id);
+    pr.g.edges[id.bottom_run].b = id.h1b;  // a loop: the underside leads nowhere
+    const auto res = chitri::route_nets(pr.g, pr.terminals, chitri::params{});
+    for (const int e : res.nets[0].edges) EXPECT_NE(e, id.top_run);
+}
+
 }  // namespace

@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <set>
+#include <map>
 #include "chitri/export.hpp"
 
 #include <string>
@@ -92,6 +94,44 @@ std::vector<int> node_nets(const solution& s)
     return out;
 }
 
+// The net's tree split into chains between pads, branch points and leaves; each chain lists its
+// holes in the order the wire stitches through them.
+json hole_paths(const routing_graph& g, const std::vector<int>& edges)
+{
+    std::map<int, std::vector<int>> incident;  // node -> used edges
+    for (const int i : edges) {
+        incident[g.edges[i].a].push_back(i);
+        incident[g.edges[i].b].push_back(i);
+    }
+    const auto is_stop = [&](int v) {
+        return incident[v].size() != 2 || g.nodes[v].kind == node_kind::led_pad ||
+               g.nodes[v].kind == node_kind::battery_pad;
+    };
+    std::set<int> walked;
+    json out = json::array();
+    for (const auto& [start, around] : incident) {
+        if (!is_stop(start)) continue;
+        for (const int first : around) {
+            if (walked.count(first)) continue;
+            json path = json::array();
+            if (g.nodes[start].kind == node_kind::hole) path.push_back(g.nodes[start].source_id);
+            int v = start;
+            int e = first;
+            while (true) {
+                walked.insert(e);
+                v = g.edges[e].a == v ? g.edges[e].b : g.edges[e].a;
+                const node& n = g.nodes[v];
+                if (n.kind == node_kind::hole && (path.empty() || path.back() != n.source_id)) path.push_back(n.source_id);
+                if (is_stop(v)) break;
+                const auto& next = incident[v];
+                e = next[0] == e ? next[1] : next[0];
+            }
+            if (!path.empty()) out.push_back(path);
+        }
+    }
+    return out;
+}
+
 json nets_json(const solution& s)
 {
     const routing_graph& g = s.b.graph;
@@ -103,14 +143,14 @@ json nets_json(const solution& s)
             const edge& e = g.edges[i];
             const node& a = g.nodes[e.a];
             const node& b = g.nodes[e.b];
-            const bool sided = e.kind == edge_kind::run || e.kind == edge_kind::pad;
+            const bool sided = e.side != layer_side::none;
             length += e.length;
             segs.push_back({{"kind", kind_name(e.kind)},
                             {"side", sided ? json(side_name(e.side)) : json(nullptr)},
                             {"a", anchor(a.face, a.pos)},
                             {"b", anchor(b.face, b.pos)}});
         }
-        out.push_back({{"name", r.net}, {"length", length}, {"segments", segs}});
+        out.push_back({{"name", r.net}, {"length", length}, {"holePaths", hole_paths(g, r.edges)}, {"segments", segs}});
     }
     return out;
 }
@@ -159,7 +199,7 @@ nlohmann::json result_json(const solution& s, const params& p)
     json slots = json::array();
     for (std::size_t i = 0; i < b.slots.size(); ++i) {
         const hinge_slot& sl = b.slots[i];
-        const int net = std::max(used[sl.centre_node], used[sl.flap_node]);
+        const int net = std::max({used[sl.centre_top], used[sl.flap_top], used[sl.centre_bottom], used[sl.flap_bottom]});
         slots.push_back({{"id", i}, {"flap", sl.flap}, {"pos", pt(sl.pos)}, {"net", net_or_null(net, b.terminals)}});
     }
 

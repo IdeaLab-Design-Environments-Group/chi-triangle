@@ -110,6 +110,7 @@ export interface Segment {
 export interface Net {
   name: NetName;
   length: number;
+  holePaths: readonly (readonly number[])[];
   segments: readonly Segment[];
 }
 

@@ -174,6 +174,39 @@ inline problem pogo_pair(double gap)
     return pr;
 }
 
+// Pad a to pad b over two holes. The top run h1-h2 is cheap but skips both throughs; a running
+// stitch has to go down at h1, along the bottom, and up at h2.
+struct stitch_ids {
+    int pa, pb, h1t, h1b, h2t, h2b;
+    int pad_a, through1, top_run, bottom_run, through2, pad_b;
+};
+
+inline problem stitch(stitch_ids& id)
+{
+    problem pr;
+    auto& g = pr.g;
+    const int h1 = g.resource_count++;
+    const int h2 = g.resource_count++;
+    id.pa = add_node(g);
+    id.pb = add_node(g);
+    id.h1t = add_node(g, h1);
+    id.h1b = add_node(g, h1);
+    id.h2t = add_node(g, h2);
+    id.h2b = add_node(g, h2);
+    const auto add = [&](int a, int b, edge_kind kind, layer_side side, double len) {
+        g.edges.push_back(edge{a, b, kind, side, len, 0});
+        return static_cast<int>(g.edges.size()) - 1;
+    };
+    id.pad_a = add(id.pa, id.h1t, edge_kind::pad, layer_side::top, 1);
+    id.through1 = add(id.h1t, id.h1b, edge_kind::through, layer_side::none, 0);
+    id.top_run = add(id.h1t, id.h2t, edge_kind::run, layer_side::top, 1);
+    id.bottom_run = add(id.h1b, id.h2b, edge_kind::run, layer_side::bottom, 3);
+    id.through2 = add(id.h2b, id.h2t, edge_kind::through, layer_side::none, 0);
+    id.pad_b = add(id.h2t, id.pb, edge_kind::pad, layer_side::top, 1);
+    pr.terminals = {{"SIG", {id.pa, id.pb}}};
+    return pr;
+}
+
 }  // namespace chitri::fixtures
 
 #endif  // CHITRI_TESTS_FIXTURES_HPP

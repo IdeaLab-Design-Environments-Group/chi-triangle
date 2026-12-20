@@ -8,7 +8,7 @@ namespace chitri {
 
 namespace {
 
-constexpr double run_reach_pitches = 1.5;   // holes closer than this many pitches get a run
+constexpr double run_reach_pitches = 1.5;   // slot to hole links reach this many pitches
 constexpr double slot_gap_pitches = 0.8;    // min spacing of hinge slots along a hinge
 constexpr double slot_end_margin = 2.0;     // mm kept free at each end of a hinge
 constexpr int min_pad_links = 2;
@@ -90,12 +90,13 @@ public:
                 add_edge(h.top_node, h.bottom_node, edge_kind::through, layer_side::none, 0, 0);
                 b_.holes.push_back(h);
             }
-        const double reach = run_reach_pitches * p_.wirePitch;
+        const double shortest = p_.wirePitch - stitch_tolerance;
         for (std::size_t i = 0; i < b_.holes.size(); ++i)
             for (std::size_t j = i + 1; j < b_.holes.size(); ++j) {
                 const hole_site& a = b_.holes[i];
                 const hole_site& c = b_.holes[j];
-                if (a.face != c.face || (a.pos - c.pos).norm() > reach) continue;
+                const double d = (a.pos - c.pos).norm();
+                if (a.face != c.face || d < shortest || d > p_.maxStitch) continue;
                 link_to_hole(a.top_node, c, layer_side::top, edge_kind::run);
                 link_to_hole(a.bottom_node, c, layer_side::bottom, edge_kind::run);
             }
@@ -132,13 +133,16 @@ public:
                 hinge_slot slot;
                 slot.flap = flap.id;
                 slot.pos = pos;
-                slot.centre_node = add_node(node_kind::hinge_slot, 0, layer_side::none, pos, r, id);
-                slot.flap_node = add_node(node_kind::hinge_slot, flap.id, layer_side::none, pos, r, id);
-                add_edge(slot.centre_node, slot.flap_node, edge_kind::hinge, layer_side::none, 0, 0);
-                for (const int v : {slot.centre_node, slot.flap_node})
-                    for (const int h : holes_near(b_.graph.nodes[v].face, pos, reach, 1))
-                        for (const layer_side side : {layer_side::top, layer_side::bottom})
+                for (const layer_side side : {layer_side::top, layer_side::bottom}) {
+                    const int c = add_node(node_kind::hinge_slot, 0, side, pos, r, id);
+                    const int f = add_node(node_kind::hinge_slot, flap.id, side, pos, r, id);
+                    add_edge(c, f, edge_kind::hinge, side, 0, 0);
+                    for (const int v : {c, f})
+                        for (const int h : holes_near(b_.graph.nodes[v].face, pos, reach, 1))
                             link_to_hole(v, b_.holes[h], side, edge_kind::run);
+                    (side == layer_side::top ? slot.centre_top : slot.centre_bottom) = c;
+                    (side == layer_side::top ? slot.flap_top : slot.flap_bottom) = f;
+                }
                 b_.slots.push_back(slot);
             }
         }

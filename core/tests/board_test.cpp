@@ -59,7 +59,7 @@ TEST_F(BoardTest, TerminalsCoverEveryPadBatteryFirst)
     }
 }
 
-TEST_F(BoardTest, HoleSidesShareResourceAndFlip)
+TEST_F(BoardTest, HoleSidesShareResourceAndThrough)
 {
     const auto& g = b().graph;
     std::set<std::pair<int, int>> throughs;
@@ -81,8 +81,13 @@ TEST_F(BoardTest, RunsStayOnOneFaceAndSide)
         if (e.kind != edge_kind::run) continue;
         EXPECT_EQ(g.nodes[e.a].face, g.nodes[e.b].face);
         EXPECT_NE(e.side, chitri::layer_side::none);
-        if (g.nodes[e.a].kind == node_kind::hole && g.nodes[e.b].kind == node_kind::hole)
-            EXPECT_LE(e.length, 1.5 * p.wirePitch + 1e-9);
+        // pogo ends take wires on either side of their tile
+        for (const int v : {e.a, e.b})
+            if (g.nodes[v].kind != node_kind::pogo_end) EXPECT_EQ(g.nodes[v].side, e.side);
+        if (g.nodes[e.a].kind == node_kind::hole && g.nodes[e.b].kind == node_kind::hole) {
+            EXPECT_LE(e.length, p.maxStitch + 1e-9);
+            EXPECT_GE(e.length, p.wirePitch - chitri::stitch_tolerance);
+        }
         EXPECT_GE(e.field_angle, 0);
         EXPECT_LE(e.field_angle, M_PI / 4 + 1e-9);
     }
@@ -100,12 +105,28 @@ TEST_F(BoardTest, EveryHingeHasSpacedSlots)
             for (std::size_t j = i + 1; j < pos.size(); ++j)
                 EXPECT_GE((pos[i] - pos[j]).norm(), 0.8 * p.wirePitch - 1e-9);
     }
+    const auto& g = b().graph;
     for (const auto& s : b().slots) {
-        const auto& g = b().graph;
-        EXPECT_EQ(g.nodes[s.centre_node].face, 0);
-        EXPECT_EQ(g.nodes[s.flap_node].face, s.flap);
-        EXPECT_EQ(g.nodes[s.centre_node].resource, g.nodes[s.flap_node].resource);
+        const int r = g.nodes[s.centre_top].resource;
+        for (const int v : {s.centre_top, s.flap_top, s.centre_bottom, s.flap_bottom})
+            EXPECT_EQ(g.nodes[v].resource, r);
+        EXPECT_EQ(g.nodes[s.centre_top].face, 0);
+        EXPECT_EQ(g.nodes[s.centre_bottom].face, 0);
+        EXPECT_EQ(g.nodes[s.flap_top].face, s.flap);
+        EXPECT_EQ(g.nodes[s.flap_bottom].face, s.flap);
+        EXPECT_EQ(g.nodes[s.centre_top].side, chitri::layer_side::top);
+        EXPECT_EQ(g.nodes[s.flap_bottom].side, chitri::layer_side::bottom);
     }
+    int top = 0;
+    int bottom = 0;
+    for (const auto& e : g.edges)
+        if (e.kind == edge_kind::hinge) {
+            EXPECT_EQ(g.nodes[e.a].side, e.side);
+            EXPECT_EQ(g.nodes[e.b].side, e.side);
+            (e.side == chitri::layer_side::top ? top : bottom) += 1;
+        }
+    EXPECT_EQ(top, static_cast<int>(b().slots.size()));
+    EXPECT_EQ(bottom, static_cast<int>(b().slots.size()));
 }
 
 TEST_F(BoardTest, PogoEdgesJoinPinAndPad)

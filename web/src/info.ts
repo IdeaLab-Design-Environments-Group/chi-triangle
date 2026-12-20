@@ -38,6 +38,8 @@ export function renderSummary(root: HTMLElement, r: RouteResult): void {
 const LEGEND: readonly { label: string; swatch: string }[] = [
   { label: 'PWR wire', swatch: `<i class="bar" style="background:${NET_COLOR.PWR}"></i>` },
   { label: 'GND wire', swatch: `<i class="bar" style="background:${NET_COLOR.GND}"></i>` },
+  { label: 'underside (dashed)', swatch: `<i class="bar dashed" style="border-color:${NET_COLOR.GND}"></i>` },
+  { label: 'hole (wire passes through)', swatch: '<i class="dot" style="background:#30343a"></i>' },
   { label: 'hinge', swatch: `<i class="bar" style="background:${HINGE}"></i>` },
   { label: 'seam', swatch: `<i class="bar dashed" style="border-color:${SEAM}"></i>` },
   { label: 'LED / pad', swatch: `<i class="chip" style="background:${COPPER}"></i><i class="dot" style="background:${MASK}"></i>` },

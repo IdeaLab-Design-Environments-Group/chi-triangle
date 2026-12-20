@@ -15,6 +15,7 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "wField", p.wField);
     visit(j, "wHinge", p.wHinge);
     visit(j, "wPogo", p.wPogo);
+    visit(j, "wThrough", p.wThrough);
     visit(j, "pogoPins", p.pogoPins);
     visit(j, "pogoPitch", p.pogoPitch);
     visit(j, "pogoHousingEnd", p.pogoHousingEnd);
@@ -28,6 +29,7 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "subdivisions", p.subdivisions);
     visit(j, "hingeAlignWeight", p.hingeAlignWeight);
     visit(j, "wirePitch", p.wirePitch);
+    visit(j, "maxStitch", p.maxStitch);
     visit(j, "holeDiameter", p.holeDiameter);
     visit(j, "holeEdgeClearance", p.holeEdgeClearance);
     visit(j, "ledPadPitch", p.ledPadPitch);

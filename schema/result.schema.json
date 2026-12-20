@@ -225,11 +225,16 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "length", "segments"],
+        "required": ["name", "length", "holePaths", "segments"],
         "additionalProperties": false,
         "properties": {
           "name": { "$ref": "#/definitions/netName" },
           "length": { "description": "Sum of run lengths, mm", "type": "number" },
+          "holePaths": {
+            "description": "The net's tree as chains between pads and branch points, each the hole ids in stitch order",
+            "type": "array",
+            "items": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          },
           "segments": {
             "type": "array",
             "items": {

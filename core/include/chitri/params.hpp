@@ -16,6 +16,7 @@ struct params {
     double wField{2.0};   // misalignment penalty factor on run length
     double wHinge{5.0};   // mm-equivalent cost per hinge crossing
     double wPogo{20.0};   // mm-equivalent cost per pogo edge
+    double wThrough{0.5};  // mm-equivalent cost per pass through a hole
 
     // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
     std::array<int, 3> pogoPins{2, 2, 2};  // pins per connector on each seam, 2 to 5
@@ -32,7 +33,8 @@ struct params {
     // field and lanes
     int subdivisions{4};            // midpoint subdivision rounds per face for the field mesh
     double hingeAlignWeight{1.0};   // soft alignment weight for faces touching a hinge
-    double wirePitch{2.5};
+    double wirePitch{2.5};          // lane spacing, and the shortest stitch between two holes
+    double maxStitch{9.0};          // longest stitch between two holes
     double holeDiameter{1.0};
     double holeEdgeClearance{1.5};  // min distance from hole centre to tile edge
 

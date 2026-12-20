@@ -49,13 +49,39 @@ struct congestion {
     double present_factor{};
 };
 
+// Search state per node: how the wire arrived. At a node with a through edge, a wire that came
+// along a stitch must pass through next, and one that just passed through must not turn back.
+enum class arrival { free, must_pass, passed };
+
+struct state_space {
+    const std::vector<int>& through;
+    static constexpr int per_node = 3;
+    static int id(int v, arrival a) { return per_node * v + static_cast<int>(a); }
+    static int node(int state) { return state / per_node; }
+    static arrival how(int state) { return static_cast<arrival>(state % per_node); }
+    arrival entering(int to, int edge) const
+    {
+        if (through[to] < 0) return arrival::free;
+        return through[to] == edge ? arrival::passed : arrival::must_pass;
+    }
+    bool allowed(int v, arrival a, int edge) const
+    {
+        if (a == arrival::must_pass) return edge == through[v];
+        if (a == arrival::passed) return edge != through[v];
+        return true;
+    }
+};
+
 // One net's tree: Dijkstra from the whole tree to the nearest unreached terminal, repeated.
+// Every hole node already in the tree has its through edge, so new paths may leave it freely.
 std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const std::vector<double>& base,
-                            const congestion& c, const std::vector<int>& terminals)
+                            const std::vector<int>& through, const congestion& c, const std::vector<int>& terminals)
 {
     const int n = static_cast<int>(g.nodes.size());
     std::vector<int> edges;
     if (terminals.empty()) return edges;
+    const state_space states{through};
+    constexpr int k = state_space::per_node;
 
     std::vector<char> in_tree(n, 0);
     std::vector<char> is_terminal(n, 0);
@@ -68,43 +94,46 @@ std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const 
     constexpr double inf = std::numeric_limits<double>::infinity();
     using item = std::pair<double, int>;
     while (unreached > 0) {
-        std::vector<double> dist(n, inf);
-        std::vector<int> via(n, -1);
+        std::vector<double> dist(k * n, inf);
+        std::vector<int> via_edge(k * n, -1);
+        std::vector<int> via_state(k * n, -1);
         std::priority_queue<item, std::vector<item>, std::greater<>> queue;
         for (int v = 0; v < n; ++v)
             if (in_tree[v]) {
-                dist[v] = 0;
-                queue.push({0, v});
+                dist[state_space::id(v, arrival::free)] = 0;
+                queue.push({0, state_space::id(v, arrival::free)});
             }
 
         int found = -1;
         while (!queue.empty()) {
-            const auto [d, v] = queue.top();
+            const auto [d, sv] = queue.top();
             queue.pop();
-            if (d > dist[v]) continue;
-            if (is_terminal[v] && !in_tree[v]) {
-                found = v;
+            if (d > dist[sv]) continue;
+            const int v = state_space::node(sv);
+            const arrival how = state_space::how(sv);
+            if (is_terminal[v] && !in_tree[v] && how != arrival::must_pass) {
+                found = sv;
                 break;
             }
             for (const arc& a : adj[v]) {
+                if (!states.allowed(v, how, a.edge)) continue;
                 const int r = g.nodes[a.to].resource;
-                const double cost = (base[a.edge] + c.history[r]) *
-                                    (1 + c.present_factor * c.occupancy[r]);
-                if (d + cost < dist[a.to]) {
-                    dist[a.to] = d + cost;
-                    via[a.to] = a.edge;
-                    queue.push({dist[a.to], a.to});
+                const double cost = (base[a.edge] + c.history[r]) * (1 + c.present_factor * c.occupancy[r]);
+                const int st = state_space::id(a.to, states.entering(a.to, a.edge));
+                if (d + cost < dist[st]) {
+                    dist[st] = d + cost;
+                    via_edge[st] = a.edge;
+                    via_state[st] = sv;
+                    queue.push({dist[st], st});
                 }
             }
         }
         // the rest are unreachable from this tree
         if (found < 0) break;
 
-        for (int v = found; !in_tree[v];) {
-            in_tree[v] = 1;
-            const edge& e = g.edges[via[v]];
-            edges.push_back(via[v]);
-            v = e.a == v ? e.b : e.a;
+        for (int st = found; via_edge[st] >= 0; st = via_state[st]) {
+            in_tree[state_space::node(st)] = 1;
+            if (std::find(edges.begin(), edges.end(), via_edge[st]) == edges.end()) edges.push_back(via_edge[st]);
         }
         unreached = 0;
         for (int v = 0; v < n; ++v)
@@ -134,6 +163,7 @@ route_result route_nets(const routing_graph& g, const std::vector<terminal_set>&
 {
     check_graph(g, terminals);
     const adjacency adj = build_adjacency(g);
+    const std::vector<int> through = through_edges(g);
     std::vector<double> base(g.edges.size());
     for (std::size_t i = 0; i < g.edges.size(); ++i) base[i] = edge_cost(g.edges[i], p);
 
@@ -150,7 +180,7 @@ route_result route_nets(const routing_graph& g, const std::vector<terminal_set>&
         result.iterations = it;
         for (std::size_t i = 0; i < terminals.size(); ++i) {
             for (const int r : used[i]) --c.occupancy[r];
-            result.nets[i].edges = route_tree(g, adj, base, c, terminals[i].nodes);
+            result.nets[i].edges = route_tree(g, adj, base, through, c, terminals[i].nodes);
             used[i] = resources_used(g, result.nets[i].edges, terminals[i].nodes);
             for (const int r : used[i]) ++c.occupancy[r];
         }

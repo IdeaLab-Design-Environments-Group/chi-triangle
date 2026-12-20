@@ -18,6 +18,15 @@ const MALE_HEIGHT = 2.0;
 const FEMALE_HEIGHT = 1.2;
 const MAGNET_PROUD = 0.15;
 const FOLD_EASE = 0.05;
+const TILE_OPACITY = 0.3;
+const CLOTH_OPACITY = 0.2;
+
+function seeThrough(m: THREE.MeshStandardMaterial, opacity: number): THREE.MeshStandardMaterial {
+  m.transparent = true;
+  m.opacity = opacity;
+  m.depthWrite = false;
+  return m;
+}
 
 function standard(color: string, roughness: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, flatShading: true, side: THREE.DoubleSide });
@@ -49,6 +58,15 @@ function foldedPoint(face: Face, p: Vec2): readonly [number, number, number] {
   return foldPoint(face, p, 1);
 }
 
+// The wire passing through tile and tulle at a hole.
+function throughPin(pos: Vec2, mat: THREE.Material): THREE.Mesh {
+  const length = TILE_THICK + 2 * LIFT;
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(WIRE_WIDTH / 2, WIRE_WIDTH / 2, length, 10), mat);
+  pin.rotation.x = Math.PI / 2;
+  pin.position.set(pos[0], pos[1], TILE_THICK / 2);
+  return pin;
+}
+
 function poseMatrix(face: Face, t: number): THREE.Matrix4 {
   const { rotation: r, offset: o } = facePose(face, t);
   return new THREE.Matrix4().set(
@@ -71,9 +89,10 @@ export class FoldedView {
   private target = 1;
   private framed = false;
   private readonly materials = {
-    tile: standard(TILE, 0.6),
+    // see-through so stitches on the far side and under the tulle stay visible
+    tile: seeThrough(standard(TILE, 0.6), TILE_OPACITY),
     cloth: (() => {
-      const m = standard(CLOTH, 0.95);
+      const m = seeThrough(standard(CLOTH, 0.95), CLOTH_OPACITY);
       m.polygonOffset = true;
       m.polygonOffsetFactor = 4;
       m.polygonOffsetUnits = 4;
@@ -212,6 +231,10 @@ export class FoldedView {
     for (const net of r.nets) {
       const mat = net.name === 'PWR' ? this.materials.pwr : this.materials.gnd;
       for (const s of net.segments) {
+        if (s.kind === 'through') {
+          this.faceGroups[s.a.face]!.add(throughPin(s.a.pos, mat));
+          continue;
+        }
         if (s.kind !== 'run' && s.kind !== 'pad') continue;
         const strip = ribbon(s.a.pos, s.b.pos, WIRE_WIDTH);
         if (strip === null) continue;
