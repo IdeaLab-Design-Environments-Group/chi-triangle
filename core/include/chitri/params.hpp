@@ -13,7 +13,7 @@ struct params {
     double L{60.0};  // tetrahedron edge length
 
     // routing weights
-    double wField{2.0};   // misalignment penalty factor on run length
+    double wField{0.5};   // misalignment penalty factor on run length
     double wHinge{5.0};   // mm-equivalent cost per hinge crossing
     double wPogo{20.0};   // mm-equivalent cost per pogo edge
     double wThrough{8.0};  // mm-equivalent cost per pass through a hole
@@ -30,13 +30,12 @@ struct params {
     double pogoMaxAxisAngle{0.261799};     // 15 deg: max closing-motion angle off the pin axis
     double pogoPadSetback{3.0};            // pad row distance from its seam, on the pad tile
     double pogoStandoff{2.5};              // male housing face to pad tile surface
-    double pogoReach{5.0};                 // max distance from a pogo end to a hole it links to
 
     // field and lanes
     int subdivisions{4};            // midpoint subdivision rounds per face for the field mesh
     double hingeAlignWeight{1.0};   // soft alignment weight for faces touching a hinge
     double wirePitch{2.5};          // lane spacing, and the shortest cable run between two holes
-    double maxStitch{9.0};          // longest straight cable run between two holes
+    double maxRun{60.0};            // longest straight cable run between two anchors
     double holeDiameter{1.0};
     double holeEdgeClearance{1.5};  // min distance from hole centre to tile edge
 
@@ -44,7 +43,6 @@ struct params {
     double ledPadPitch{2.5};        // anode to cathode
     double batteryPadPitch{10.0};
     double ledInset{0.5};           // LED sits this fraction of the way from centroid to a corner
-    double padReach{3.0};           // max distance from a component pad to a hole it links to
 
     // PathFinder
     int maxIterations{60};

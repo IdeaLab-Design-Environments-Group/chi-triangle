@@ -8,10 +8,10 @@ namespace chitri {
 
 namespace {
 
-constexpr double run_reach_pitches = 1.5;   // slot to hole links reach this many pitches
 constexpr double slot_gap_pitches = 0.8;    // min spacing of hinge slots along a hinge
 constexpr double slot_end_margin = 2.0;     // mm kept free at each end of a hinge
-constexpr int min_pad_links = 2;
+
+bool is_pad(node_kind k) { return k == node_kind::led_pad || k == node_kind::battery_pad; }
 
 vec2 centroid(const face& f) { return (f.flat[0] + f.flat[1] + f.flat[2]) / 3; }
 
@@ -45,28 +45,6 @@ public:
         b_.graph.edges.push_back({a, b, kind, side, length, angle});
     }
 
-    // Run or pad link from node v to hole h on the hole's given side.
-    void link_to_hole(int v, const hole_site& h, layer_side side, edge_kind kind)
-    {
-        const vec2 from = b_.graph.nodes[v].pos;
-        const vec2 d = h.pos - from;
-        const double angle = kind == edge_kind::run ? field_angle(b_.fields[h.face], (from + h.pos) / 2, d) : 0.0;
-        add_edge(v, side == layer_side::top ? h.top_node : h.bottom_node, kind, side, d.norm(), angle);
-    }
-
-    // Holes of a face within reach of pos, nearest first, at least `at_least` of them.
-    std::vector<int> holes_near(int face, const vec2& pos, double reach, int at_least) const
-    {
-        std::vector<std::pair<double, int>> all;
-        for (int i = 0; i < static_cast<int>(b_.holes.size()); ++i)
-            if (b_.holes[i].face == face) all.push_back({(b_.holes[i].pos - pos).norm(), i});
-        std::sort(all.begin(), all.end());
-        std::vector<int> out;
-        for (const auto& [d, i] : all)
-            if (d <= reach || static_cast<int>(out.size()) < at_least) out.push_back(i);
-        return out;
-    }
-
     // Every candidate housing keeps its footprint free, populated or not.
     bool under_connector(int face, const vec2& pos) const
     {
@@ -90,21 +68,10 @@ public:
                 add_edge(h.top_node, h.bottom_node, edge_kind::through, layer_side::none, 0, 0);
                 b_.holes.push_back(h);
             }
-        const double shortest = p_.wirePitch - stitch_tolerance;
-        for (std::size_t i = 0; i < b_.holes.size(); ++i)
-            for (std::size_t j = i + 1; j < b_.holes.size(); ++j) {
-                const hole_site& a = b_.holes[i];
-                const hole_site& c = b_.holes[j];
-                const double d = (a.pos - c.pos).norm();
-                if (a.face != c.face || d < shortest || d > p_.maxStitch) continue;
-                link_to_hole(a.top_node, c, layer_side::top, edge_kind::run);
-                link_to_hole(a.bottom_node, c, layer_side::bottom, edge_kind::run);
-            }
     }
 
     void add_slots()
     {
-        const double reach = run_reach_pitches * p_.wirePitch;
         for (const face& flap : b_.net.faces) {
             if (flap.role != face_role::flap) continue;
             const int s = *flap.hinge_side;
@@ -137,9 +104,6 @@ public:
                     const int c = add_node(node_kind::hinge_slot, 0, side, pos, r, id);
                     const int f = add_node(node_kind::hinge_slot, flap.id, side, pos, r, id);
                     add_edge(c, f, edge_kind::hinge, side, 0, 0);
-                    for (const int v : {c, f})
-                        for (const int h : holes_near(b_.graph.nodes[v].face, pos, reach, 1))
-                            link_to_hole(v, b_.holes[h], side, edge_kind::run);
                     (side == layer_side::top ? slot.centre_top : slot.centre_bottom) = c;
                     (side == layer_side::top ? slot.flap_top : slot.flap_bottom) = f;
                 }
@@ -148,22 +112,19 @@ public:
         }
     }
 
+    // Pins and pads sit on the inner side, so cables reach them from underneath.
     void add_pogos()
     {
         for (int i = 0; i < static_cast<int>(b_.pogos.size()); ++i) {
             const pogo_pair& q = b_.pogos[i];
             const int r = new_resource();
-            const int pin = add_node(node_kind::pogo_end, q.pin_face, layer_side::none, q.pin, r, i);
-            const int pad = add_node(node_kind::pogo_end, q.pad_face, layer_side::none, q.pad, r, i);
+            const int pin = add_node(node_kind::pogo_end, q.pin_face, layer_side::bottom, q.pin, r, i);
+            const int pad = add_node(node_kind::pogo_end, q.pad_face, layer_side::bottom, q.pad, r, i);
             // both ends meet at the pin tip when folded
             b_.graph.nodes[pin].folded = q.meet;
             b_.graph.nodes[pad].folded = q.meet;
             add_edge(pin, pad, edge_kind::pogo, layer_side::none, 0, 0);
             b_.graph.edges.back().group = q.connector;
-            // pins and pads sit on the inner side, so cables reach them from underneath
-            for (const int v : {pin, pad})
-                for (const int h : holes_near(b_.graph.nodes[v].face, b_.graph.nodes[v].pos, p_.pogoReach, 1))
-                    link_to_hole(v, b_.holes[h], layer_side::bottom, edge_kind::run);
             b_.pogo_pin_nodes.push_back(pin);
             b_.pogo_pad_nodes.push_back(pad);
         }
@@ -182,11 +143,29 @@ public:
                 const node_kind kind = pt.kind == part_kind::battery ? node_kind::battery_pad : node_kind::led_pad;
                 const int v = add_node(kind, pt.face, layer_side::top, pad.pos, new_resource());
                 pt.pad_nodes.push_back(v);
-                for (const int h : holes_near(pt.face, pad.pos, p_.padReach, min_pad_links))
-                    link_to_hole(v, b_.holes[h], layer_side::top, edge_kind::pad);
                 (pad.net == pwr_net ? pwr : gnd).nodes.push_back(v);
             }
         b_.terminals = {pwr, gnd};
+    }
+
+    // A cable runs straight between any two anchors on one face and side: pads, holes, hinge
+    // slots and pogo ends. It bends only at an anchor, so no run needs to pass over another.
+    void add_runs()
+    {
+        const int n = static_cast<int>(b_.graph.nodes.size());
+        for (int i = 0; i < n; ++i)
+            for (int j = i + 1; j < n; ++j) {
+                const node& a = b_.graph.nodes[i];
+                const node& c = b_.graph.nodes[j];
+                if (a.face != c.face || a.side != c.side || a.side == layer_side::none) continue;
+                if (a.resource == c.resource) continue;  // the two ends of one hole or slot
+                const vec2 d = c.pos - a.pos;
+                const double len = d.norm();
+                if (len <= 0 || len > p_.maxRun) continue;
+                const bool pad = is_pad(a.kind) || is_pad(c.kind);
+                add_edge(i, j, pad ? edge_kind::pad : edge_kind::run, a.side, len,
+                         field_angle(b_.fields[a.face], (a.pos + c.pos) / 2, d));
+            }
     }
 
 private:
@@ -242,6 +221,7 @@ board build_board(const params& p)
     g.add_slots();
     g.add_pogos();
     g.add_parts();
+    g.add_runs();
     return b;
 }
 

@@ -135,26 +135,22 @@ TEST(RouteNets, UnreachableTerminalIsLeftOut)
     EXPECT_EQ(sorted(res.nets[0].edges), sorted({id.sa, id.at}));
 }
 
-// A cable lies on its side and goes through a hole only to change side.
-TEST(RouteNets, CableStaysOnTopWhenItCan)
+TEST(RouteNets, CableRunsStraightBetweenPads)
 {
     fx::stitch_ids id{};
     const auto pr = fx::stitch(id);
     const auto res = chitri::route_nets(pr.g, pr.terminals, chitri::params{});
     ASSERT_TRUE(res.converged);
-    auto edges = res.nets[0].edges;
-    std::sort(edges.begin(), edges.end());
-    std::vector<int> want{id.pad_a, id.top_run, id.pad_b};
-    std::sort(want.begin(), want.end());
-    EXPECT_EQ(edges, want);
+    EXPECT_EQ(res.nets[0].edges, std::vector<int>{id.direct});
 }
 
-TEST(RouteNets, CableGoesThroughToReachTheUnderside)
+// A run into a hole is locked there: it goes through, it does not carry on along the top.
+TEST(RouteNets, CableRunningIntoAHoleGoesThrough)
 {
     fx::stitch_ids id{};
     const auto pr = fx::stitch(id);
     std::vector<char> disabled(pr.g.edges.size(), 0);
-    disabled[id.top_run] = 1;
+    disabled[id.direct] = 1;
     const auto res = chitri::route_nets(pr.g, pr.terminals, chitri::params{}, disabled);
     auto edges = res.nets[0].edges;
     std::sort(edges.begin(), edges.end());

@@ -40,9 +40,6 @@ struct hole_site {
     int bottom_node{};
 };
 
-// Lane spacing from integration is wirePitch only to within this (mm).
-inline constexpr double stitch_tolerance = 0.05;
-
 // A wire crosses a hinge on one side of the tulle; both sides share the slot.
 struct hinge_slot {
     int flap{};

@@ -13,8 +13,11 @@ class ExportTest : public ::testing::Test {
 protected:
     static void SetUpTestSuite()
     {
-        s_ = new chitri::solution{chitri::solve(chitri::params{})};
-        j_ = new nlohmann::json(chitri::result_json(*s_, chitri::params{}));
+        // cheap pogo pulls some cables under the tiles, so holes and connectors show up too
+        chitri::params p;
+        p.wPogo = 0.1;
+        s_ = new chitri::solution{chitri::solve(p)};
+        j_ = new nlohmann::json(chitri::result_json(*s_, p));
     }
     static void TearDownTestSuite()
     {
@@ -139,14 +142,14 @@ TEST_F(ExportTest, HolePathsListEveryUsedHoleInStitchOrder)
             for (std::size_t k = 0; k < path.size(); ++k) {
                 const int h = path[k];
                 listed.insert(h);
-                // neighbours in a path are one stitch apart on one face
+                // neighbours in a path are one straight run apart on one face
                 if (k == 0) continue;
                 const auto& a = j()["holes"][path[k - 1].get<int>()];
                 const auto& b = j()["holes"][h];
                 if (a["face"] != b["face"]) continue;
                 const double dx = a["pos"][0].get<double>() - b["pos"][0].get<double>();
                 const double dy = a["pos"][1].get<double>() - b["pos"][1].get<double>();
-                EXPECT_LE(std::hypot(dx, dy), chitri::params{}.maxStitch + 1e-9);
+                EXPECT_LE(std::hypot(dx, dy), chitri::params{}.maxRun + 1e-9);
             }
         }
         std::set<int> used;

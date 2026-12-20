@@ -174,11 +174,11 @@ inline problem pogo_pair(double gap)
     return pr;
 }
 
-// Pad a to pad b over two holes: a short top run h1-h2, or down at h1, along the bottom and up
-// at h2.
+// Pad a to pad b: straight on top, or over two holes. A cable running into h1 is locked there,
+// so the cheap top run h1-h2 is out; it goes down at h1, along the bottom and up at h2.
 struct stitch_ids {
     int pa, pb, h1t, h1b, h2t, h2b;
-    int pad_a, through1, top_run, bottom_run, through2, pad_b;
+    int pad_a, through1, top_run, bottom_run, through2, pad_b, direct;
 };
 
 inline problem stitch(stitch_ids& id)
@@ -203,6 +203,7 @@ inline problem stitch(stitch_ids& id)
     id.bottom_run = add(id.h1b, id.h2b, edge_kind::run, layer_side::bottom, 3);
     id.through2 = add(id.h2b, id.h2t, edge_kind::through, layer_side::none, 0);
     id.pad_b = add(id.h2t, id.pb, edge_kind::pad, layer_side::top, 1);
+    id.direct = add(id.pa, id.pb, edge_kind::pad, layer_side::top, 4);
     pr.terminals = {{"SIG", {id.pa, id.pb}}};
     return pr;
 }

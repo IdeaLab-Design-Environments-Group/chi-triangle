@@ -41,7 +41,7 @@ function seamPins(v: number | readonly number[] | undefined): SeamPins {
 export function paramsFromResult(p: Record<string, number | readonly number[]>): RouteParams {
   return {
     L: num(p.L, 60),
-    wField: num(p.wField, 2),
+    wField: num(p.wField, 0.5),
     wHinge: num(p.wHinge, 5),
     wPogo: num(p.wPogo, 20),
     wConnector: num(p.wConnector, 10),

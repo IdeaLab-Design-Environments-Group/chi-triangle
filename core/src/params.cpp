@@ -27,17 +27,15 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "pogoMaxAxisAngle", p.pogoMaxAxisAngle);
     visit(j, "pogoPadSetback", p.pogoPadSetback);
     visit(j, "pogoStandoff", p.pogoStandoff);
-    visit(j, "pogoReach", p.pogoReach);
     visit(j, "subdivisions", p.subdivisions);
     visit(j, "hingeAlignWeight", p.hingeAlignWeight);
     visit(j, "wirePitch", p.wirePitch);
-    visit(j, "maxStitch", p.maxStitch);
+    visit(j, "maxRun", p.maxRun);
     visit(j, "holeDiameter", p.holeDiameter);
     visit(j, "holeEdgeClearance", p.holeEdgeClearance);
     visit(j, "ledPadPitch", p.ledPadPitch);
     visit(j, "batteryPadPitch", p.batteryPadPitch);
     visit(j, "ledInset", p.ledInset);
-    visit(j, "padReach", p.padReach);
     visit(j, "maxIterations", p.maxIterations);
     visit(j, "presentFactorStart", p.presentFactorStart);
     visit(j, "presentFactorGrowth", p.presentFactorGrowth);

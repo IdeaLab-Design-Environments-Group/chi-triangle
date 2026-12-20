@@ -45,11 +45,11 @@ Without the server the page loads `web/public/sample-result.json`, which is real
 
 | wPogo | verified | PathFinder iterations | connectors used | pogo edges (PWR/GND) | hinge crossings (PWR/GND) | throughs (PWR/GND) |
 |------:|:--------:|:---------------------:|:---------------:|:--------------------:|:-------------------------:|:------------------:|
-| 0.1   | yes      | 2                     | 2               | 2 / 0                | 5 / 6                     | 3 / 0              |
-| 20    | yes      | 2                     | 0               | 0 / 0                | 5 / 6                     | 0 / 0              |
-| 1000  | yes      | 2                     | 0               | 0 / 0                | 5 / 6                     | 0 / 0              |
+| 0.1   | yes      | 2                     | 2               | 2 / 2                | 6 / 6                     | 3 / 3              |
+| 20    | yes      | 2                     | 0               | 0 / 0                | 6 / 6                     | 0 / 0              |
+| 1000  | yes      | 2                     | 0               | 0 / 0                | 6 / 6                     | 0 / 0              |
 
-Each face gets about 210 holes and all four faces integrate without the fallback. Each pass through a hole costs `wThrough` (default 8 mm-equivalent). Pads sit on top and pogo pins underneath, so cables stay on top and go through only to reach a pogo pin: 0 to 3 holes per solve. A full `route` run takes about 0.05 s.
+Each face gets about 210 holes and all four faces integrate without the fallback. Each pass through a hole costs `wThrough` (default 8 mm-equivalent). Pads sit on top and pogo pins underneath, so cables stay on top and go through only to reach a pogo pin: 0 to 6 holes per solve. A full `route` run takes 0.1 to 0.5 s.
 
 ## Deviations from the brief
 
@@ -65,8 +65,8 @@ Each face gets about 210 holes and all four faces integrate without the fallback
   - **Fewer housings.** Opening a housing no net uses yet costs `wConnector` (default 10), so the second net takes a spare pin in a housing the first net already opened. After routing, `solve` drops the least-used housing and re-routes, keeping the drop only if the result still verifies and crosses the same seams. At low `wPogo` that leaves one housing per seam carrying both nets.
   - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`, `pogoStandoff`). No datasheet has been chosen yet.
 - **Lanes are contoured directly.** Lanes are integer level sets of the `integrate()` corner functions, contoured per triangle; `branched_isolines` is not used. Holes are the points where both functions are integers. The lattice fallback (aligned to the mean field direction) is implemented and tested, but it is not triggered at default params. `stats.fieldMethod` reports which one ran.
-- **Straight cable runs join any two holes on a face from `wirePitch` to `maxStitch` apart**, not only lane neighbours, and a cable may pass over a hole without going through. The `sin²(2θ)` field term makes off-lane runs cost more. Integrated lane spacing is `wirePitch` only to within floating-point noise, so the minimum is `wirePitch − 0.05 mm`.
-- **Cables, not running stitches.** The spec's rule that a wire flips side at every hole is dropped: wires are real cables, so a hole is used only to change side. Pads are reached on top, and pogo pins and pads only from underneath, since both sit on the inner side. The verifier checks the pad side.
+- **A cable runs straight between anchors and bends only where it is locked.** Anchors are pads, holes, hinge slots and pogo ends; every pair on one face and side is joined by a straight run of up to `maxRun` (default `L`). A run that ends at a hole goes through it, so each bend away from a pad, hinge or pin is a hole the cable is threaded through. The `sin²(2θ)` field term makes off-lane runs cost more; its default `wField` is 0.5, since a taut cable takes the short way and a strong field adds about 35% wire.
+- **Cables, not running stitches.** Wires are real cables threaded by hand, not stitches, so there is no `maxStitch`: a cable stays on top and goes through a hole only to bend or to reach the underside. Pads are reached on top, and pogo pins and pads only from underneath, since both sit on the inner side. The verifier checks both rules.
 - **Hinge slots are one resource with a top and a bottom crossing.** Slot nodes link to holes on their own side within 1.5 × `wirePitch`. Pogo pins and pads take a wire on either side of their tile.
 - **`holePaths`** gives each net's tree as chains between pads and branch points, with each chain's hole ids in the order the cable passes them. A net is a tree, not a single path.
 - **Hinge slot positions** are the lane ends from both faces of a hinge, merged at least 0.8 × wirePitch apart and kept 2 mm from the hinge ends.

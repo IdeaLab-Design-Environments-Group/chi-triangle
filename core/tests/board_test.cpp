@@ -85,13 +85,33 @@ TEST_F(BoardTest, RunsStayOnOneFaceAndSide)
         for (const int v : {e.a, e.b})
             if (g.nodes[v].kind == node_kind::pogo_end) EXPECT_EQ(e.side, chitri::layer_side::bottom);
             else EXPECT_EQ(g.nodes[v].side, e.side);
-        if (g.nodes[e.a].kind == node_kind::hole && g.nodes[e.b].kind == node_kind::hole) {
-            EXPECT_LE(e.length, p.maxStitch + 1e-9);
-            EXPECT_GE(e.length, p.wirePitch - chitri::stitch_tolerance);
-        }
+        EXPECT_LE(e.length, p.maxRun + 1e-9);
         EXPECT_GE(e.field_angle, 0);
         EXPECT_LE(e.field_angle, M_PI / 4 + 1e-9);
     }
+}
+
+// A cable runs straight between any two anchors on a face, so pads link to each other directly
+// and runs reach across the face instead of hopping hole to hole.
+TEST_F(BoardTest, RunsJoinAnchorsStraightAcrossTheFace)
+{
+    const auto& g = b().graph;
+    double longest = 0;
+    int pad_to_pad = 0;
+    for (const auto& e : g.edges) {
+        if (e.kind != edge_kind::run && e.kind != edge_kind::pad) continue;
+        longest = std::max(longest, e.length);
+        const auto pad = [&](int v) {
+            return g.nodes[v].kind == node_kind::led_pad || g.nodes[v].kind == node_kind::battery_pad;
+        };
+        if (pad(e.a) && pad(e.b)) {
+            ++pad_to_pad;
+            EXPECT_EQ(e.kind, edge_kind::pad);
+            EXPECT_EQ(e.side, chitri::layer_side::top);
+        }
+    }
+    EXPECT_GT(longest, 0.5 * chitri::params{}.L);
+    EXPECT_GT(pad_to_pad, 0);
 }
 
 TEST_F(BoardTest, EveryHingeHasSpacedSlots)

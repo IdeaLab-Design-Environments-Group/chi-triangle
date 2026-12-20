@@ -38,19 +38,31 @@ private:
 
 bool valid_node(const routing_graph& g, int v) { return v >= 0 && v < static_cast<int>(g.nodes.size()); }
 
-// Pads sit on top, so a cable must reach each one on the top side. Returns the problem count.
-int check_pad_sides(const routing_graph& g, const std::vector<net_route>& routes, std::vector<std::string>& messages)
+// A cable runs straight and bends only where it is locked, so a run into a hole goes through it.
+// Pads sit on top, so each is reached on the top side. Returns the problem count.
+int check_cables(const routing_graph& g, const std::vector<net_route>& routes, std::vector<std::string>& messages)
 {
+    const std::vector<int> through = through_edges(g);
     int problems = 0;
-    for (const net_route& r : routes)
+    for (const net_route& r : routes) {
+        std::vector<char> uses(g.edges.size(), 0);
+        for (const int i : r.edges)
+            if (i >= 0 && i < static_cast<int>(g.edges.size())) uses[i] = 1;
         for (const int i : r.edges) {
             if (i < 0 || i >= static_cast<int>(g.edges.size())) continue;
             const edge& e = g.edges[i];
+            if (e.kind == edge_kind::through) continue;
             if (e.kind == edge_kind::pad && e.side != layer_side::top) {
                 messages.push_back(r.net + ": pad link " + std::to_string(i) + " does not reach its pad on top");
                 ++problems;
             }
+            for (const int v : {e.a, e.b})
+                if (valid_node(g, v) && through[v] >= 0 && !uses[through[v]]) {
+                    messages.push_back(r.net + ": cable at node " + std::to_string(v) + " does not go through its hole");
+                    ++problems;
+                }
         }
+    }
     return problems;
 }
 
@@ -134,8 +146,8 @@ verification verify(const routing_graph& g, const std::vector<terminal_set>& ter
                                      std::to_string(g.nodes[v].resource) + ")");
             }
 
-    const int pad_problems = check_pad_sides(g, routes, out.messages);
-    out.ok = out.shorts.empty() && pad_problems == 0;
+    const int cable_problems = check_cables(g, routes, out.messages);
+    out.ok = out.shorts.empty() && cable_problems == 0;
     for (const net_check& c : out.nets) out.ok = out.ok && c.connected;
     return out;
 }

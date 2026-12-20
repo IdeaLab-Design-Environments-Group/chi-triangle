@@ -50,6 +50,10 @@ struct terminal_set {
 // wThrough per pass through a hole. The router adds wConnector on opening a housing.
 double edge_cost(const edge& e, const params& p);
 
+// Per node, its through edge or -1. A cable reaching such a node along any other edge passes
+// through there: holes are where a cable bends, locked in the tile.
+std::vector<int> through_edges(const routing_graph& g);
+
 }  // namespace chitri
 
 #endif  // CHITRI_GRAPH_HPP
