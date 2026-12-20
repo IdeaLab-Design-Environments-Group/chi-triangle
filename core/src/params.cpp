@@ -26,6 +26,7 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "pogoHousingWidth", p.pogoHousingWidth);
     visit(j, "pogoMagnetDiameter", p.pogoMagnetDiameter);
     visit(j, "pogoConnectorGap", p.pogoConnectorGap);
+    visit(j, "pogoCandidatesPerJoint", p.pogoCandidatesPerJoint);
     visit(j, "pogoCornerInset", p.pogoCornerInset);
     visit(j, "pogoMaxAxisAngle", p.pogoMaxAxisAngle);
     visit(j, "pogoPadSetback", p.pogoPadSetback);

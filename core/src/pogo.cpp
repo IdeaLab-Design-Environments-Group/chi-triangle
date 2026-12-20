@@ -5,15 +5,12 @@
 #include <utility>
 #include <cmath>
 #include <optional>
-#include <tuple>
 
 #include <Eigen/Geometry>
 
 namespace chitri {
 
 namespace {
-
-constexpr double placement_step = 0.25;  // mm between tried housing centres
 
 vec3 lift(const vec2& p) { return {p.x(), p.y(), 0}; }
 
@@ -151,26 +148,130 @@ bool housings_overlap(const pogo_connector& a, const pogo_connector& b, double w
     return false;
 }
 
-// Picks the one feasible shape nearest the middle of the joint that does not crowd a placed
-// housing, leaning towards its start or end on ties.
-std::vector<std::size_t> pack(const std::vector<pogo_connector>& shapes, const std::vector<pogo_connector>& placed,
-                              bool from_start, const params& p)
+constexpr int interval_samples = 200;
+constexpr double interval_tolerance = 1e-4;
+constexpr double shift_step = 0.25;  // mm between tried group centres
+
+// Which tile carries the pins at a joint; t is measured along side_a of face_a.
+struct orientation {
+    int pin_face{};
+    int pad_face{};
+    int pad_side{};
+    bool pad_on_a{};
+};
+
+using intervals = std::vector<std::pair<double, double>>;
+
+double pad_t(const orientation& o, double t) { return o.pad_on_a ? t : 1 - t; }
+
+bool closes(const tet_net& net, const orientation& o, double t, const params& p)
 {
-    std::vector<std::size_t> order(shapes.size());
-    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
-    const double mid = (static_cast<double>(shapes.size()) - 1) / 2;
-    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-        const double da = std::abs(a - mid) + (from_start ? 0.0 : 1e-3) * (a < mid);
-        const double db = std::abs(b - mid) + (from_start ? 0.0 : 1e-3) * (b < mid);
-        return da < db;
-    });
-    const double margin = p.pogoConnectorGap / 2;
-    for (const std::size_t k : order) {
-        const auto clash = [&](const pogo_connector& other) {
-            return housings_overlap(shapes[k], other, p.pogoHousingWidth, margin);
-        };
-        if (!std::any_of(placed.begin(), placed.end(), clash)) return {k};
+    return make_pair(net, o.pin_face, o.pad_face, o.pad_side, pad_t(o, t), p).has_value();
+}
+
+// Bisects towards the boundary between a closing t and a failing one; returns the closing side.
+double refine(const tet_net& net, const orientation& o, double good, double bad, const params& p)
+{
+    while (std::abs(good - bad) > interval_tolerance) {
+        const double mid = (good + bad) / 2;
+        (closes(net, o, mid, p) ? good : bad) = mid;
     }
+    return good;
+}
+
+intervals sweep(const tet_net& net, const orientation& o, const params& p)
+{
+    const double lo = p.pogoCornerInset / net.edge_length;
+    const double hi = 1 - lo;
+    intervals out;
+    if (lo >= hi) return out;
+    const auto sample = [&](int i) { return lo + (hi - lo) * i / (interval_samples - 1); };
+    int start = -1;
+    for (int i = 0; i <= interval_samples; ++i) {
+        const bool ok = i < interval_samples && closes(net, o, sample(i), p);
+        if (ok && start < 0) start = i;
+        if (ok || start < 0) continue;
+        const double a = start == 0 ? lo : refine(net, o, sample(start), sample(start - 1), p);
+        const double b = i == interval_samples ? hi : refine(net, o, sample(i - 1), sample(i), p);
+        if (b > a) out.emplace_back(a, b);
+        start = -1;
+    }
+    return out;
+}
+
+double measure(const intervals& iv)
+{
+    double sum = 0;
+    for (const auto& [a, b] : iv) sum += b - a;
+    return sum;
+}
+
+// Both orientations are swept; the longer closing span wins, ties going to pads on the later flap.
+std::pair<orientation, intervals> closing_side(const tet_net& net, const joint& j, const params& p)
+{
+    const orientation pad_b{j.face_a, j.face_b, j.side_b, false};
+    const orientation pad_a{j.face_b, j.face_a, j.side_a, true};
+    const bool b_later = j.face_b > j.face_a;
+    std::pair<orientation, intervals> first{b_later ? pad_b : pad_a, {}};
+    std::pair<orientation, intervals> second{b_later ? pad_a : pad_b, {}};
+    first.second = sweep(net, first.first, p);
+    second.second = sweep(net, second.first, p);
+    return measure(second.second) > measure(first.second) + 1e-9 ? second : first;
+}
+
+// Rows of `count` housings spaced along the joint, centred in the interval moved by `shift` mm, or nothing if
+// they do not fit.
+std::optional<std::vector<std::vector<pogo_pair>>> make_group(const tet_net& net, int count, int pins,
+                                                              const orientation& o,
+                                                              const std::pair<double, double>& iv, double shift,
+                                                              const params& p)
+{
+    const double L = net.edge_length;
+    const double housing = pogo_housing_length(pins, p);
+    const double step = housing + p.pogoConnectorGap;
+    const double pin_span = (count - 1) * step + (pins - 1) * p.pogoPitch;
+    const double housing_span = (count - 1) * step + housing;
+    const double lo = std::max(iv.first * L + pin_span / 2, p.pogoCornerInset + housing_span / 2);
+    const double hi = std::min(iv.second * L - pin_span / 2, L - p.pogoCornerInset - housing_span / 2);
+    if (lo > hi) return std::nullopt;
+    const double centre = std::clamp((iv.first + iv.second) * L / 2, lo, hi) + shift;
+    if (centre < lo - 1e-9 || centre > hi + 1e-9) return std::nullopt;
+    std::vector<std::vector<pogo_pair>> rows;
+    for (int k = 0; k < count; ++k) {
+        const double along = centre + (k - (count - 1) / 2.0) * step;
+        auto row = make_row(net, pins, o.pin_face, o.pad_face, o.pad_side, o.pad_on_a ? along : L - along, p);
+        if (!row) return std::nullopt;
+        rows.push_back(std::move(*row));
+    }
+    return rows;
+}
+
+// Largest group that fits one interval and keeps clear of housings on other joints; off centre only if the
+// centred group crowds a corner.
+std::vector<pogo_connector> place_joint(const tet_net& net, const joint& j, int joint_id,
+                                        const std::vector<pogo_connector>& placed,
+                                        std::vector<std::vector<pogo_pair>>& rows_out, const params& p)
+{
+    const int pins = p.pogoPins[joint_id];
+    auto [o, iv] = closing_side(net, j, p);
+    std::sort(iv.begin(), iv.end(), [](const auto& a, const auto& b) { return a.second - a.first > b.second - b.first; });
+    const auto clear = [&](const pogo_connector& c) {
+        return std::none_of(placed.begin(), placed.end(), [&](const pogo_connector& other) {
+            return housings_overlap(c, other, p.pogoHousingWidth, p.pogoConnectorGap / 2);
+        });
+    };
+    for (int count = p.pogoCandidatesPerJoint; count > 0; --count)
+        for (const auto& range : iv)
+            for (int step = 0; step * shift_step <= net.edge_length; ++step)
+                for (const double shift : {step * shift_step, -step * shift_step}) {
+                    auto rows = make_group(net, count, pins, o, range, shift, p);
+                    if (!rows) continue;
+                    std::vector<pogo_connector> shapes;
+                    for (const auto& row : *rows) shapes.push_back(shape_of(joint_id, row, p));
+                    if (!std::all_of(shapes.begin(), shapes.end(), clear)) continue;
+                    rows_out = std::move(*rows);
+                    return shapes;
+                }
     return {};
 }
 
@@ -202,61 +303,23 @@ double pogo_housing_length(int pins, const params& p) { return (pins - 1) * p.po
 
 pogo_set pogo_candidates(const tet_net& net, const params& p)
 {
-    struct option {
-        std::vector<pogo_connector> shapes;
-        std::vector<std::vector<pogo_pair>> rows;
-    };
-    std::vector<option> options;  // per joint and orientation, feasible housings along the joint
-    const double L = net.edge_length;
     const std::vector<joint> joints = net_joints(net);
-    for (int s = 0; s < static_cast<int>(joints.size()); ++s) {
-        const joint& sm = joints[s];
-        const int pins = p.pogoPins[s];
-        const double housing = pogo_housing_length(pins, p);
-        const double lo = p.pogoCornerInset + housing / 2;
-        const double hi = L - p.pogoCornerInset - housing / 2;
-        for (const auto& [pin_face, pad_face, pad_side] :
-             {std::tuple{sm.face_a, sm.face_b, sm.side_b}, std::tuple{sm.face_b, sm.face_a, sm.side_a}}) {
-            option o;
-            for (double along = lo; along <= hi + 1e-9; along += placement_step)
-                if (auto row = make_row(net, pins, pin_face, pad_face, pad_side, along, p)) {
-                    o.shapes.push_back(shape_of(s, *row, p));
-                    o.rows.push_back(std::move(*row));
-                }
-            if (!o.shapes.empty()) options.push_back(std::move(o));
-        }
-    }
-
-    // Housings from neighbouring joints crowd the shared corners, so try every packing
-    // direction per option and keep the one covering most joints, then most connectors.
-    const int n = static_cast<int>(options.size());
-    std::vector<std::vector<std::size_t>> best;
-    std::pair<int, int> best_score{-1, -1};
-    for (unsigned mask = 0; mask < (1u << n); ++mask) {
-        std::vector<pogo_connector> placed;
-        std::vector<std::vector<std::size_t>> picks;
-        std::vector<bool> taken(joints.size(), false);
-        for (int i = 0; i < n; ++i) {
-            const int joint = options[i].shapes.front().seam;
-            picks.push_back(taken[joint] ? std::vector<std::size_t>{}
-                                         : pack(options[i].shapes, placed, ((mask >> i) & 1u) == 0, p));
-            if (!picks.back().empty()) taken[joint] = true;
-            for (const std::size_t k : picks.back()) placed.push_back(options[i].shapes[k]);
-        }
-        std::vector<bool> covered(joints.size(), false);
-        for (const pogo_connector& c : placed) covered[c.seam] = true;
-        const std::pair<int, int> score{static_cast<int>(std::count(covered.begin(), covered.end(), true)),
-                                        static_cast<int>(placed.size())};
-        if (score > best_score) {
-            best_score = score;
-            best = std::move(picks);
-        }
-    }
-
+    std::vector<pogo_connector> placed;
     pogo_set out;
-    for (int i = 0; i < n; ++i)
-        for (const std::size_t k : best[i]) commit(options[i].shapes[k], options[i].rows[k], out);
+    for (int s = 0; s < static_cast<int>(joints.size()); ++s) {
+        std::vector<std::vector<pogo_pair>> rows;
+        const std::vector<pogo_connector> shapes = place_joint(net, joints[s], s, placed, rows, p);
+        for (std::size_t k = 0; k < shapes.size(); ++k) {
+            placed.push_back(shapes[k]);
+            commit(shapes[k], std::move(rows[k]), out);
+        }
+    }
     return out;
+}
+
+std::vector<std::pair<double, double>> closing_intervals(const tet_net& net, const joint& j, const params& p)
+{
+    return closing_side(net, j, p).second;
 }
 
 bool pogo_overlap(const pogo_connector& a, const pogo_connector& b, const params& p)

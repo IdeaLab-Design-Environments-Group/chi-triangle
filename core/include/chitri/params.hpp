@@ -27,6 +27,7 @@ struct params {
     double pogoHousingWidth{5.0};
     double pogoMagnetDiameter{3.0};
     double pogoConnectorGap{1.0};          // min space between housings on one seam
+    int pogoCandidatesPerJoint{3};         // candidate housings swept along each joint
     double pogoCornerInset{6.0};           // keep housings this far from seam ends
     double pogoMaxAxisAngle{0.261799};     // 15 deg: max closing-motion angle off the pin axis
     double pogoPadSetback{3.0};            // pad row distance from its seam, on the pad tile

@@ -1,6 +1,7 @@
 #ifndef CHITRI_POGO_HPP
 #define CHITRI_POGO_HPP
 
+#include <utility>
 #include <vector>
 
 #include "chitri/net.hpp"
@@ -56,13 +57,14 @@ struct pogo_set {
 
 double pogo_housing_length(int pins, const params& p);
 
-// Joints are tiled with housings of params::pogoPins pins. Fold order: flap ids fold in
-// increasing order, so a seam closes when its later flap swings onto the earlier one, and a hinge
-// when its flap swings onto the centre. Pins run
-// along the pad tile's normal. Both orientations are tried; a connector is dropped if any pin is off-axis by more than
-// params::pogoMaxAxisAngle or misses the other tile, since the housing is rigid, or if either
-// housing comes within params::pogoConnectorGap of one already placed.
+// Up to params::pogoCandidatesPerJoint housings of params::pogoPins pins per joint, every pin inside a
+// closing interval, spaced by housing length plus params::pogoConnectorGap. Fold order: flap ids fold in
+// increasing order, so a seam closes when its later flap swings onto the earlier one, and a hinge when its
+// flap swings onto the centre. Pins run along the pad tile's normal.
 pogo_set pogo_candidates(const tet_net& net, const params& p);
+
+// Intervals of t in [0, 1] along joint side_a where a pin closes within params::pogoMaxAxisAngle of its axis.
+std::vector<std::pair<double, double>> closing_intervals(const tet_net& net, const joint& j, const params& p);
 
 // Whether q, on the given face, lies within margin of either housing of c.
 bool pogo_covers(const pogo_connector& c, int face, const vec2& q, double margin, const params& p);

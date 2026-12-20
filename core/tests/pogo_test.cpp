@@ -140,7 +140,7 @@ TEST(Pogo, FemaleHousingLiesNextToItsJoint)
 }
 
 // The closing flap turns about a hinge in its own plane, so its pads move along its normal:
-// straight onto fixed pins. Pins riding on the closing flap sweep sideways and are rejected.
+// straight onto fixed pins. Pins riding on the closing flap sweep sideways and close less of the joint.
 TEST(Pogo, PadsOnTheClosingFlapMeetFixedPinsHeadOn)
 {
     chitri::params p;
@@ -152,13 +152,7 @@ TEST(Pogo, PadsOnTheClosingFlapMeetFixedPinsHeadOn)
         EXPECT_LT(q.axis_angle, 1e-6);
     }
     p.pogoMaxAxisAngle = M_PI / 2;
-    bool reversed = false;
-    for (const auto& q : chitri::pogo_candidates(net, p).pairs)
-        if (q.pad_face < q.pin_face) {
-            reversed = true;
-            EXPECT_GT(q.axis_angle, 60 * M_PI / 180);
-        }
-    EXPECT_TRUE(reversed);
+    for (const auto& q : chitri::pogo_candidates(net, p).pairs) EXPECT_GT(q.pad_face, q.pin_face);
 }
 
 TEST(Pogo, CoversPointsInsideHousingOnly)
@@ -298,16 +292,93 @@ TEST(Pogo, HingeConnectorsCarryPinsOnTheCentreAndPadsOnTheFlap)
     EXPECT_GT(hinge_pairs, 0);
 }
 
-// Exactly one housing links each pair of faces.
-TEST(PogoPlacement, OneConnectorPerJoint)
+int connectors_on(const chitri::pogo_set& set, int joint)
+{
+    return static_cast<int>(
+        std::count_if(set.connectors.begin(), set.connectors.end(), [&](const auto& c) { return c.seam == joint; }));
+}
+
+TEST(PogoPlacement, SeveralConnectorsPerJointAtDefaults)
+{
+    const chitri::params p;
+    const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
+    for (int s = 0; s < 6; ++s) {
+        EXPECT_GE(connectors_on(set, s), 2) << "joint " << s;
+        EXPECT_LE(connectors_on(set, s), p.pogoCandidatesPerJoint) << "joint " << s;
+    }
+    for (std::size_t i = 0; i < set.connectors.size(); ++i)
+        for (std::size_t j = i + 1; j < set.connectors.size(); ++j)
+            EXPECT_FALSE(chitri::pogo_overlap(set.connectors[i], set.connectors[j], p));
+}
+
+TEST(PogoPlacement, CandidateCountFollowsParam)
+{
+    chitri::params p;
+    p.pogoCandidatesPerJoint = 1;
+    const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
+    for (int s = 0; s < 6; ++s) EXPECT_EQ(connectors_on(set, s), 1) << "joint " << s;
+}
+
+TEST(PogoIntervals, EveryJointCloses)
+{
+    const chitri::params p;
+    const auto net = chitri::make_tet_net(p.L);
+    for (const auto& j : chitri::net_joints(net)) {
+        const auto iv = chitri::closing_intervals(net, j, p);
+        ASSERT_FALSE(iv.empty());
+        for (const auto& [lo, hi] : iv) {
+            EXPECT_GE(lo, p.pogoCornerInset / p.L - 1e-9);
+            EXPECT_LE(hi, 1 - p.pogoCornerInset / p.L + 1e-9);
+            EXPECT_LT(lo, hi);
+        }
+    }
+}
+
+TEST(PogoIntervals, NoAngleBudgetNoInterval)
+{
+    chitri::params p;
+    p.pogoMaxAxisAngle = -1;
+    const auto net = chitri::make_tet_net(p.L);
+    for (const auto& j : chitri::net_joints(net)) EXPECT_TRUE(chitri::closing_intervals(net, j, p).empty());
+}
+
+// t of a pad along side_a of face_a, from its distance along the pad side
+double t_along_side_a(const chitri::tet_net& net, const chitri::joint& j, const chitri::pogo_pair& q,
+                      const chitri::params& p)
+{
+    const bool on_a = q.pad_face == j.face_a;
+    const auto& f = net.faces[q.pad_face];
+    const int side = on_a ? j.side_a : j.side_b;
+    const vec2 a = f.flat[side];
+    const vec2 d = f.flat[(side + 1) % 3] - a;
+    const double t = (q.pad - a).dot(d) / d.squaredNorm();
+    return on_a ? t : 1 - t;
+}
+
+TEST(PogoIntervals, EveryPinLiesInAnInterval)
 {
     for (const int pins : {2, 5}) {
         chitri::params p;
         p.pogoPins = {pins, pins, pins, pins, pins, pins};
-        const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
-        for (int s = 0; s < 6; ++s)
-            EXPECT_EQ(std::count_if(set.connectors.begin(), set.connectors.end(), [&](const auto& c) { return c.seam == s; }), 1)
-                << pins << " pins, joint " << s;
+        const auto net = chitri::make_tet_net(p.L);
+        const auto joints = chitri::net_joints(net);
+        const auto set = chitri::pogo_candidates(net, p);
+        for (const auto& c : set.connectors) {
+            const auto iv = chitri::closing_intervals(net, joints[c.seam], p);
+            const auto within = [&](double t) {
+                return std::any_of(iv.begin(), iv.end(), [&](const auto& r) { return t >= r.first - 1e-9 && t <= r.second + 1e-9; });
+            };
+            const auto& first = set.pairs[c.pairs.front()];
+            const auto& last = set.pairs[c.pairs.back()];
+            const double t0 = t_along_side_a(net, joints[c.seam], first, p);
+            const double t1 = t_along_side_a(net, joints[c.seam], last, p);
+            EXPECT_TRUE(within(t0)) << "joint " << c.seam << " t " << t0;
+            EXPECT_TRUE(within(t1)) << "joint " << c.seam << " t " << t1;
+            // both ends in the same interval
+            EXPECT_TRUE(std::any_of(iv.begin(), iv.end(), [&](const auto& r) {
+                return std::min(t0, t1) >= r.first - 1e-9 && std::max(t0, t1) <= r.second + 1e-9;
+            }));
+        }
     }
 }
 
