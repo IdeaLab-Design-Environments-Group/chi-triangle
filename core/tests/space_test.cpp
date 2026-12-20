@@ -116,4 +116,19 @@ TEST(Space, FreeEndClaimsNothingNearIt)
     EXPECT_TRUE(chitri::face_space(0, chitri::layer_side::bottom, a, b, cable, 10.0, 10.0).empty());
 }
 
+// A run between neighbouring holes is shorter than its two free ends, yet still lies somewhere.
+TEST(FaceSpace, ShortRunAlongALongOneSharesItsRoom)
+{
+    const double cable = 1.57;
+    const auto shared = [](std::vector<chitri::space_key> x, std::vector<chitri::space_key> y) {
+        std::vector<chitri::space_key> both;
+        std::set_intersection(x.begin(), x.end(), y.begin(), y.end(), std::back_inserter(both));
+        return !both.empty();
+    };
+    const auto shortrun = chitri::face_space(0, chitri::layer_side::bottom, {63.07, 70.15}, {63.07, 67.08}, cable);
+    const auto longrun = chitri::face_space(0, chitri::layer_side::bottom, {60.00, 79.36}, {63.07, 64.01}, cable);
+    EXPECT_FALSE(shortrun.empty());
+    EXPECT_TRUE(shared(shortrun, longrun));
+}
+
 }  // namespace

@@ -18,7 +18,8 @@ double edge_cost(const edge& e, const params& p)
 int cable_limit(const node& n, const params& p)
 {
     if (n.kind == node_kind::led_pad) return p.ledPadCables;
-    if (n.kind == node_kind::battery_pad) return p.batteryPadCables;
+    // one cable fits through the tile to a pad soldered from underneath
+    if (n.kind == node_kind::battery_pad) return n.side == layer_side::bottom ? 1 : p.batteryPadCables;
     return -1;
 }
 

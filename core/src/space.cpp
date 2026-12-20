@@ -75,12 +75,15 @@ std::vector<space_key> face_space(int face, layer_side side, const vec2& a, cons
     const auto dir = buckets(d);
     const int plane = 2 * face + (side == layer_side::bottom ? 1 : 0);
     const double c = cell_fraction * cable;
-    along(d.norm(), free_a < 0 ? cable : free_a, free_b < 0 ? cable : free_b, c / 2, [&](double t, double) {
+    const auto claim = [&](double t, double) {
         const vec2 p = (a + t * d) / c;
         for (const int i : cells(p.x()))
             for (const int j : cells(p.y()))
                 for (const int k : dir) out.push_back({kind_face, plane, i, j, 0, k});
-    });
+    };
+    along(d.norm(), free_a < 0 ? cable : free_a, free_b < 0 ? cable : free_b, c / 2, claim);
+    // a run shorter than its two ends still lies at its middle
+    if (out.empty() && free_a < 0 && free_b < 0 && d.norm() > 0) claim(0.5, 0);
     unique(out);
     return out;
 }

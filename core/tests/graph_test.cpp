@@ -56,4 +56,21 @@ TEST(ThroughEdges, PogoEndsAreLockedByTheirPogoEdge)
     EXPECT_EQ(chitri::through_edges(g), (std::vector<int>{0, 0, 1, 1}));
 }
 
+// A pad reached from underneath, through the tile, has room for one cable only.
+TEST(CableLimit, PadReachedFromUnderneathTakesOneCable)
+{
+    const chitri::params p;
+    chitri::node n;
+    n.kind = chitri::node_kind::battery_pad;
+    n.side = chitri::layer_side::top;
+    EXPECT_EQ(chitri::cable_limit(n, p), p.batteryPadCables);
+    n.side = chitri::layer_side::bottom;
+    EXPECT_EQ(chitri::cable_limit(n, p), 1);
+    n.kind = chitri::node_kind::led_pad;
+    n.side = chitri::layer_side::top;
+    EXPECT_EQ(chitri::cable_limit(n, p), p.ledPadCables);
+    n.kind = chitri::node_kind::hole;
+    EXPECT_EQ(chitri::cable_limit(n, p), -1);
+}
+
 }  // namespace

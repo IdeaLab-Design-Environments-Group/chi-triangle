@@ -215,6 +215,28 @@ TEST(RouteNets, CableRunningIntoAHoleGoesThrough)
     EXPECT_EQ(edges, want);
 }
 
+// Crossing a pin, turning back and crossing it again would let a cable bend without being locked.
+TEST(RouteNets, CablePassesEachHoleOrPinOnce)
+{
+    chitri::routing_graph g;
+    const int s = fx::add_node(g);
+    const int t = fx::add_node(g);
+    const int pin = g.resource_count;
+    const int p = fx::add_node(g, pin);
+    const int q = fx::add_node(g, pin);
+    const int y = fx::add_node(g);
+    g.nodes[p].kind = chitri::node_kind::pogo_end;
+    g.nodes[q].kind = chitri::node_kind::pogo_end;
+    fx::add_edge(g, s, p, chitri::edge_kind::run, 1);
+    fx::add_edge(g, p, q, chitri::edge_kind::pogo, 0);
+    fx::add_edge(g, q, y, chitri::edge_kind::run, 1);
+    fx::add_edge(g, y, q, chitri::edge_kind::run, 1);
+    fx::add_edge(g, p, t, chitri::edge_kind::run, 1);
+    const int direct = fx::add_edge(g, s, t, chitri::edge_kind::run, 100);
+    const auto res = chitri::route_nets(g, {{"SIG", {s, t}}}, chitri::params{});
+    EXPECT_EQ(res.nets[0].edges, std::vector<int>{direct});
+}
+
 TEST(RouteNets, SecondNetJoinsAnOpenConnector)
 {
     fx::connector_ids id{};

@@ -129,6 +129,12 @@ std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const 
                 queue.push({0, state_space::id(v, arrival::free)});
             }
 
+        // a cable passes each hole or pin once; only its lock edge joins a resource's two ends
+        const auto on_path = [&](int st, int r) {
+            for (; st >= 0; st = via_state[st])
+                if (g.nodes[state_space::node(st)].resource == r) return true;
+            return false;
+        };
         int found = -1;
         while (!queue.empty()) {
             const auto [d, sv] = queue.top();
@@ -144,6 +150,7 @@ std::vector<int> route_tree(const routing_graph& g, const adjacency& adj, const 
                 if (!states.allowed(v, how, a.edge) || costs.disabled[a.edge]) continue;
                 const int r = g.nodes[a.to].resource;
                 if (in_tree[a.to] || own_resource[r]) continue;
+                if (on_path(r == g.nodes[v].resource ? via_state[sv] : sv, r)) continue;
                 const int grp = g.edges[a.edge].group;
                 const bool opens = grp >= 0 && c.group_users[grp] == 0 && !tree_groups[grp];
                 const double base = costs.base[a.edge] + (opens ? costs.open_group : 0);
