@@ -1,5 +1,6 @@
 #include "chitri/verify.hpp"
 
+#include "chitri/overlap.hpp"
 #include "chitri/space.hpp"
 
 #include <map>
@@ -133,8 +134,7 @@ int check_room(const routing_graph& g, const std::vector<net_route>& routes, dou
                     if (on_face(e) && on_face(f) && ea.face == fa.face && e.side == f.side) {
                         const auto [e0, e1] = off_pins(ea, eb, pitch);
                         const auto [f0, f1] = off_pins(fa, fb, pitch);
-                        clash = (e1 - e0).norm() > 0 && (f1 - f0).norm() > 0 &&
-                                parallel_overlap(e0, e1, f0, f1, cable) > cable;
+                        clash = (e1 - e0).norm() > 0 && (f1 - f0).norm() > 0 && same_strip(e0, e1, f0, f1, cable);
                     }
                     else if (e.kind == edge_kind::inside && f.kind == edge_kind::inside)
                         clash = inside_gap(ea.folded, eb.folded, fa.folded, fb.folded, cable) < touch_fraction * cable;

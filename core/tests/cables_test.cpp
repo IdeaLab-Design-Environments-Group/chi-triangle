@@ -1,0 +1,82 @@
+#include <gtest/gtest.h>
+
+#include <vector>
+
+#include "chitri/cables.hpp"
+
+namespace {
+
+using chitri::layer_side;
+
+const chitri::board& default_board()
+{
+    static const chitri::board b = chitri::build_board(chitri::params{});
+    return b;
+}
+
+// The pads of one net on one face, as cable ends.
+std::vector<chitri::solder_point> net_points(const chitri::board& b, int net, int face)
+{
+    std::vector<chitri::solder_point> out;
+    for (const int v : b.terminals[net].nodes)
+        if (b.graph.nodes[v].face == face) out.push_back({v, b.graph.nodes[v].pos, b.graph.nodes[v].side});
+    return out;
+}
+
+TEST(CableFreeSpace, PartBodiesBlockTheTopOnly)
+{
+    const auto& b = default_board();
+    for (const chitri::part& pt : b.parts) {
+        const chitri::face_sides fs = chitri::face_free_space(b, pt.face);
+        EXPECT_FALSE(chitri::contains(fs.top, pt.pos)) << pt.id;
+        EXPECT_TRUE(chitri::contains(fs.bottom, pt.pos)) << pt.id;
+    }
+}
+
+TEST(CableCandidates, StayInFreeSpaceAndChangeSideAtEachHole)
+{
+    const auto& b = default_board();
+    const chitri::params& p = b.params;
+    for (int face = 0; face < static_cast<int>(b.net.faces.size()); ++face) {
+        const chitri::face_sides fs = chitri::face_free_space(b, face);
+        const auto points = net_points(b, 0, face);
+        ASSERT_GE(points.size(), 2u);
+        const auto g = chitri::build_cable_graph(fs, chitri::hole_slots(fs, points, p), points, p);
+        const auto cands = chitri::cable_candidates(g, face, 0, 1, p);
+        ASSERT_FALSE(cands.empty()) << "face " << face;
+        for (const auto& c : cands) {
+            ASSERT_EQ(c.segments.size(), c.holes.size() + 1);
+            EXPECT_LE(static_cast<int>(c.holes.size()), p.maxCableHoles);
+            EXPECT_EQ(c.segments.front().side, points[0].side);
+            EXPECT_EQ(c.segments.back().side, points[1].side);
+            double length = 0;
+            for (std::size_t i = 0; i < c.segments.size(); ++i) {
+                const auto& s = c.segments[i];
+                const auto& space = s.side == layer_side::top ? fs.top : fs.bottom;
+                EXPECT_TRUE(chitri::segment_inside(space, s.a, s.b)) << "face " << face << " segment " << i;
+                if (i > 0) {
+                    EXPECT_NE(s.side, c.segments[i - 1].side);
+                    EXPECT_LT((s.a - c.segments[i - 1].b).norm(), 1e-9);
+                }
+                length += (s.b - s.a).norm();
+            }
+            EXPECT_NEAR(length, c.length, 1e-6);
+        }
+    }
+}
+
+TEST(CableCandidates, CheapestComesFirst)
+{
+    const auto& b = default_board();
+    const chitri::params& p = b.params;
+    const chitri::face_sides fs = chitri::face_free_space(b, 1);
+    const auto points = net_points(b, 1, 1);
+    const auto g = chitri::build_cable_graph(fs, chitri::hole_slots(fs, points, p), points, p);
+    const auto cands = chitri::cable_candidates(g, 1, 0, 1, p);
+    const auto cost = [&](const chitri::cable_candidate& c) {
+        return p.wLen * c.length + p.wHole * static_cast<double>(c.holes.size());
+    };
+    for (std::size_t i = 1; i < cands.size(); ++i) EXPECT_LE(cost(cands[i - 1]), cost(cands[i]) + 1e-9);
+}
+
+}  // namespace

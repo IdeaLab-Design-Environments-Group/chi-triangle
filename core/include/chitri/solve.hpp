@@ -19,8 +19,7 @@ struct solution {
     verification check;
 };
 
-// Routes, then drops connectors one at a time (fewest pins used first) and re-routes, keeping
-// each drop that still verifies and crosses the same seams.
+// Builds the board, picks cables and connectors in one MILP, rebuilds the graph from them and verifies.
 solution solve(const params& p);
 
 // Edges of a kind used by a net's route.

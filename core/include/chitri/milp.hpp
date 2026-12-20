@@ -32,7 +32,8 @@ struct milp_result {
     double objective{};
 };
 
-milp_result solve_milp(const milp_model& m, double time_limit_s);
+// Stops once the incumbent is within rel_gap of the bound.
+milp_result solve_milp(const milp_model& m, double time_limit_s, double rel_gap = 1e-4);
 
 }  // namespace chitri
 

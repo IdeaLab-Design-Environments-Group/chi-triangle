@@ -17,8 +17,20 @@ struct params {
     double wHinge{30.0};  // mm-equivalent cost per hinge crossing
     double wPogo{20.0};   // mm-equivalent cost per pogo edge
     double wThrough{8.0};  // mm-equivalent cost per pass through a hole
-    double wConnector{10.0};  // mm-equivalent cost per connector housing put to use
+    double wConnector{40.0};  // mm-equivalent cost per connector housing put to use
     double wInside{20.0};     // mm-equivalent cost per cable cut across the inside
+    double wHole{8.0};        // mm-equivalent cost per hole a cable goes through
+    double wLen{1.0};         // cost per mm of cable
+    double wCross{5.0};       // mm-equivalent cost per crossing of two nets' cables on one side
+
+    // homotopy router
+    int homotopyK{5};         // corridors per solder pair when seeding hole slots
+    int holeSlots{3};         // hole slots along each corner's bisector
+    int cableCandidates{3};   // candidate cables per solder pair
+    int maxCableHoles{6};
+    int cableNeighbours{4};   // pogo ends each solder point is paired with, nearest first
+    double milpTimeLimit{60.0};  // s, per solve
+    double milpGap{0.05};        // relative optimality gap accepted
 
     // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
     std::array<int, 6> pogoPins{2, 2, 2, 2, 2, 2};  // pins per connector on each joint (seams, then hinges), 2 to 5

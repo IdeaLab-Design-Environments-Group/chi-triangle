@@ -80,11 +80,17 @@ add_library(chitri
   src/homotopy.cpp
   src/funnel.cpp
   src/milp.cpp
+  src/overlap.cpp
+  src/cables.cpp
+  src/select.cpp
 )
 target_include_directories(chitri PUBLIC include)
 target_link_libraries(chitri PUBLIC geometry_deps nlohmann_json::nlohmann_json)
 target_include_directories(chitri SYSTEM PRIVATE ${cdt_SOURCE_DIR}/CDT/include)
 target_link_libraries(chitri PRIVATE Clipper2 highs::highs)
+# HiGHS headers warn under -Wextra; treat them as system headers
+get_target_property(highs_includes highs::highs INTERFACE_INCLUDE_DIRECTORIES)
+target_include_directories(chitri SYSTEM PRIVATE ${highs_includes})
 
 # KiCad footprint reader from chitos; part sizes come from the fab library copied into footprints/
 add_library(kicad STATIC third_party/kicad/kicad.cpp)
@@ -114,6 +120,8 @@ if(CHITRI_BUILD_TESTS)
     tests/footprint_test.cpp
     tests/space_test.cpp
     tests/threading_test.cpp
+    tests/overlap_test.cpp
+    tests/cables_test.cpp
     tests/freespace_test.cpp
     tests/homotopy_test.cpp
     tests/funnel_test.cpp

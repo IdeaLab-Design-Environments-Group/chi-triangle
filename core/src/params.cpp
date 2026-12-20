@@ -20,6 +20,16 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "wThrough", p.wThrough);
     visit(j, "wConnector", p.wConnector);
     visit(j, "wInside", p.wInside);
+    visit(j, "wHole", p.wHole);
+    visit(j, "wLen", p.wLen);
+    visit(j, "wCross", p.wCross);
+    visit(j, "homotopyK", p.homotopyK);
+    visit(j, "holeSlots", p.holeSlots);
+    visit(j, "cableCandidates", p.cableCandidates);
+    visit(j, "maxCableHoles", p.maxCableHoles);
+    visit(j, "cableNeighbours", p.cableNeighbours);
+    visit(j, "milpTimeLimit", p.milpTimeLimit);
+    visit(j, "milpGap", p.milpGap);
     visit(j, "pogoPins", p.pogoPins);
     visit(j, "pogoPitch", p.pogoPitch);
     visit(j, "pogoHousingEnd", p.pogoHousingEnd);

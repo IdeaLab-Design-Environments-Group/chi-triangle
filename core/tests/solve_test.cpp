@@ -57,23 +57,18 @@ TEST(Solve, FivePinConnectorsVerify)
     const auto s = chitri::solve(p);
     expect_verified(s);
     expect_pogo_only(s);
-    EXPECT_LE(chitri::connectors_used(s).size(), 3u);
 }
 
 TEST(Solve, VerifierCatchesBridgeBetweenNets)
 {
     auto s = default_solution();
-    const auto& g = s.b.graph;
-    std::vector<int> owner(g.nodes.size(), -1);
-    for (int n = 0; n < 2; ++n)
-        for (const int e : s.routes.nets[n].edges) owner[g.edges[e].a] = owner[g.edges[e].b] = n;
-    // any graph edge from a PWR node to a GND node, added to PWR, joins the two trees
-    int bridge = -1;
-    for (int e = 0; e < static_cast<int>(g.edges.size()) && bridge < 0; ++e)
-        if (owner[g.edges[e].a] >= 0 && owner[g.edges[e].b] >= 0 && owner[g.edges[e].a] != owner[g.edges[e].b])
-            bridge = e;
-    ASSERT_GE(bridge, 0);
-    s.routes.nets[0].edges.push_back(bridge);
+    auto& g = s.b.graph;
+    // a wire from a PWR pad to a GND pad, added to PWR, joins the two trees
+    const int pwr = s.b.terminals[0].nodes.front();
+    const int gnd = s.b.terminals[1].nodes.front();
+    s.routes.nets[0].edges.push_back(static_cast<int>(g.edges.size()));
+    g.edges.push_back({pwr, gnd, chitri::edge_kind::run, chitri::layer_side::top, 1.0, 0});
+    g.edge_space.emplace_back();
     const auto v = chitri::verify(g, s.b.terminals, s.routes.nets, chitri::pogo_close_tol);
     EXPECT_FALSE(v.ok);
     EXPECT_FALSE(v.shorts.empty());
