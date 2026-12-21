@@ -12,7 +12,6 @@ namespace chitri {
 
 namespace {
 
-constexpr int max_rounds = 30;  // solves with conflicts added lazily
 constexpr std::size_t pin_pads = 2;  // pads each pogo end is paired with, nearest first
 
 bool is_pad(node_kind k) { return k == node_kind::led_pad || k == node_kind::battery_pad; }
@@ -251,7 +250,7 @@ selection select_cables(const board& b, const params& p)
         m.add_row(tree, cap, cap);
     }
 
-    // pairwise rules; crossings are priced only once a solution has them
+    // pairwise rules: clashes forbid a pair, crossings price it
     const double hole_gap = p.hole_diameter() + p.holeWeb;
     std::vector<std::pair<int, int>> clashes;           // candidate pairs never chosen together
     std::vector<std::pair<int, int>> housing_clashes;   // (candidate, connector)
@@ -279,29 +278,24 @@ selection select_cables(const board& b, const params& p)
         }
     }
 
-    for (const auto& [i, j] : clashes) m.add_row({{x[i], 1}, {x[j], 1}}, -1e30, 1);
+    for (const std::vector<int>& clique : clique_cover(static_cast<int>(cands.size()), clashes)) {
+        std::vector<std::pair<int, double>> row;
+        for (const int i : clique) row.push_back({x[i], 1});
+        m.add_row(std::move(row), -1e30, 1);
+    }
     for (const auto& [i, c] : housing_clashes) m.add_row({{x[i], 1}, {y[c], 1}}, -1e30, 1);
+
+    // w is 1 when both crossing candidates are chosen
+    for (const auto& [ij, k] : crossing_count) {
+        const int w = m.add_var(p.wCross * k, 0, 1, false);
+        m.add_row({{x[ij.first], 1}, {x[ij.second], 1}, {w, -1}}, -1e30, 1);
+    }
 
     selection s;
     s.candidates = static_cast<int>(cands.size());
-    std::set<std::pair<int, int>> crossing_added;
-    milp_result r;
-    for (int round = 0; round < max_rounds; ++round) {
-        r = solve_milp(m, p.milpTimeLimit, p.milpGap);
-        s.status = r.status;
-        if (r.status != milp_status::optimal && r.status != milp_status::feasible) return s;
-        const auto on = [&](int v) { return r.values[v] > 0.5; };
-        bool added = false;
-        for (const auto& [ij, k] : crossing_count)
-            if (on(x[ij.first]) && on(x[ij.second]) && crossing_added.insert(ij).second) {
-                const int w = m.add_var(p.wCross * k, 0, 1, false);
-                m.add_row({{x[ij.first], 1}, {x[ij.second], 1}, {w, -1}}, -1e30, 1);
-                added = true;
-            }
-        if (!added) break;
-        if (round + 1 == max_rounds) s.status = milp_status::error;
-    }
-    if (s.status == milp_status::error) return s;
+    const milp_result r = solve_milp(m, p.milpTimeLimit, p.milpGap);
+    s.status = r.status;
+    if (r.status != milp_status::optimal && r.status != milp_status::feasible) return s;
 
     s.objective = r.objective;
     const auto on = [&](int v) { return r.values[v] > 0.5; };

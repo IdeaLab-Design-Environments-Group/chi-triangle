@@ -22,11 +22,11 @@ struct params {
     // homotopy router
     int homotopyK{5};         // corridors per solder pair when seeding hole slots
     int holeSlots{3};         // hole slots along each corner's bisector
-    int cableCandidates{5};   // candidate cables per solder pair
+    int cableCandidates{3};   // candidate cables per solder pair, per graph
     int maxCableHoles{6};
     int cableNeighbours{4};   // pogo ends each solder point is paired with, nearest first
-    double milpTimeLimit{60.0};  // s, per solve
-    double milpGap{0.05};        // relative optimality gap accepted
+    double milpTimeLimit{120.0};  // s, per solve
+    double milpGap{0.15};        // relative optimality gap accepted; the bound, not the incumbent, is loose
 
     // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
     std::array<int, 6> pogoPins{2, 2, 2, 2, 2, 2};  // pins per connector on each joint (seams, then hinges), 2 to 5; later joints take the last

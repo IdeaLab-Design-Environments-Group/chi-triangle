@@ -32,6 +32,10 @@ struct milp_result {
     double objective{};
 };
 
+// Greedy cover of a conflict graph's edges (pairs i < j of 0..n-1) by cliques, so that one
+// sum <= 1 row per clique replaces a row per edge.
+std::vector<std::vector<int>> clique_cover(int n, const std::vector<std::pair<int, int>>& edges);
+
 // Stops once the incumbent is within rel_gap of the bound.
 milp_result solve_milp(const milp_model& m, double time_limit_s, double rel_gap = 1e-4);
 

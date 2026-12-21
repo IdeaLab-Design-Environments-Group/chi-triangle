@@ -2,6 +2,9 @@
 
 #include <Highs.h>
 
+#include <algorithm>
+#include <set>
+
 namespace chitri {
 
 namespace {
@@ -62,6 +65,32 @@ int milp_model::add_var(double c, double lo, double hi, bool is_integer)
 void milp_model::add_row(std::vector<std::pair<int, double>> terms, double lo, double hi)
 {
     rows.push_back({std::move(terms), lo, hi});
+}
+
+std::vector<std::vector<int>> clique_cover(int n, const std::vector<std::pair<int, int>>& edges)
+{
+    std::vector<std::vector<int>> adj(static_cast<std::size_t>(n));
+    for (const auto& [i, j] : edges) {
+        adj[i].push_back(j);
+        adj[j].push_back(i);
+    }
+    for (auto& a : adj) std::sort(a.begin(), a.end());
+    const auto linked = [&](int a, int b) { return std::binary_search(adj[a].begin(), adj[a].end(), b); };
+    std::set<std::pair<int, int>> covered;
+    std::vector<std::vector<int>> out;
+    for (int v = 0; v < n; ++v)
+        for (const int u : adj[v]) {
+            if (covered.count({std::min(u, v), std::max(u, v)})) continue;
+            std::vector<int> clique{v, u};
+            for (const int w : adj[v])
+                if (w != u && std::all_of(clique.begin(), clique.end(), [&](int c) { return linked(c, w); }))
+                    clique.push_back(w);
+            for (std::size_t i = 0; i < clique.size(); ++i)
+                for (std::size_t j = i + 1; j < clique.size(); ++j)
+                    covered.insert({std::min(clique[i], clique[j]), std::max(clique[i], clique[j])});
+            out.push_back(std::move(clique));
+        }
+    return out;
 }
 
 milp_result solve_milp(const milp_model& m, double time_limit_s, double rel_gap)

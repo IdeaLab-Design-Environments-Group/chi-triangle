@@ -1,5 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <set>
+#include <utility>
+#include <vector>
+
 #include "chitri/milp.hpp"
 
 namespace {
@@ -53,6 +58,32 @@ TEST(Milp, IntegralityRoundsUp)
     ASSERT_EQ(r.status, milp_status::optimal);
     EXPECT_NEAR(r.values[x], 2, 1e-6);
     EXPECT_NEAR(r.objective, 2, 1e-6);
+}
+
+TEST(CliqueCover, CoversEveryEdgeWithCliques)
+{
+    // a 4-clique {0,1,2,3}, a triangle {3,4,5} and a lone edge 6-7
+    const std::vector<std::pair<int, int>> edges{{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3},
+                                                 {3, 4}, {3, 5}, {4, 5}, {6, 7}};
+    const auto cliques = chitri::clique_cover(8, edges);
+    std::set<std::pair<int, int>> edge_set(edges.begin(), edges.end());
+    std::set<std::pair<int, int>> covered;
+    for (const auto& c : cliques) {
+        ASSERT_GE(c.size(), 2u);
+        for (std::size_t i = 0; i < c.size(); ++i)
+            for (std::size_t j = i + 1; j < c.size(); ++j) {
+                const std::pair<int, int> e{std::min(c[i], c[j]), std::max(c[i], c[j])};
+                EXPECT_TRUE(edge_set.count(e)) << e.first << "-" << e.second << " is not an edge";
+                covered.insert(e);
+            }
+    }
+    EXPECT_EQ(covered, edge_set);
+    EXPECT_EQ(cliques.size(), 3u);
+}
+
+TEST(CliqueCover, NoEdgesNoCliques)
+{
+    EXPECT_TRUE(chitri::clique_cover(3, {}).empty());
 }
 
 }  // namespace
