@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { NET_COLOR } from './colors';
 import { cableSizes } from './geometry';
 import { ThreadAnimator } from './threadAnim';
+import { loadPartModels } from './partModels';
 import { markNow, renderThreading, type Selection } from './threading';
 import type { RouteParams, RouteResult } from './types';
 
@@ -142,6 +143,7 @@ async function resolve(params: RouteParams): Promise<void> {
   status.className = '';
   try {
     const r = await solve(params);
+    await loadPartModels(r.components.map((c) => c.footprint));
     if (ticket !== latest) return;
     show(r);
     status.textContent = '';
@@ -161,4 +163,5 @@ renderLegend(byId('legend'));
 showLayers();
 const initial = await loadInitial();
 new ParamsPanel(byId('pins'), paramsFromResult(initial.params), (p) => void resolve(p));
+await loadPartModels(initial.components.map((c) => c.footprint));
 show(initial);

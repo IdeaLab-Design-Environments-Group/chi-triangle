@@ -5,6 +5,7 @@ import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMAL
 import { facePoses } from './fold';
 import type { Pose } from './fold';
 import { bodyOutline, bumpOver, cableSizes, easeToward, fanTriangles, hingeArc, insetPolygon, magnetOffset, padOutline, roundCorners, stadium, wireChains } from './geometry';
+import { modelGroup, partMatrix, partModel } from './partModels';
 import type { Face, Housing, PogoConnector, RouteResult, Segment, Vec2, Vec3 } from './types';
 
 const TILE_THICK = 1.5;
@@ -322,19 +323,26 @@ export class FoldedView {
     }
   }
 
-  // Bodies and pads at their footprint sizes; the cell sits on its holder.
+  // Parts as their fab library 3D models, else blocks at their footprint sizes; the cell sits under its retainer.
   private addParts(r: RouteResult): void {
     const top = TILE_THICK + 2 * LIFT;
     for (const c of r.components) {
       const g = this.faceGroups[c.face]!;
       const battery = c.kind === 'battery';
-      const height = battery ? HOLDER_HEIGHT : LED_HEIGHT;
-      g.add(prism(bodyOutline(c), top, top + height, battery ? this.materials.housingFemale : this.materials.copper));
+      const model = partModel(c.footprint);
+      const base = model ? 0 : battery ? HOLDER_HEIGHT : LED_HEIGHT;
+      if (model) {
+        const placed = modelGroup(model);
+        placed.applyMatrix4(partMatrix(c.pos, c.axis, top));
+        g.add(placed);
+      } else {
+        g.add(prism(bodyOutline(c), top, top + base, battery ? this.materials.housingFemale : this.materials.copper));
+      }
       if (battery) {
         const geo = new THREE.CylinderGeometry(CR2032_RADIUS, CR2032_RADIUS, CR2032_HEIGHT, 48);
         geo.rotateX(Math.PI / 2);
         const cell = new THREE.Mesh(geo, this.materials.battery);
-        cell.position.set(c.pos[0], c.pos[1], top + height + CR2032_HEIGHT / 2);
+        cell.position.set(c.pos[0], c.pos[1], top + base + LIFT + CR2032_HEIGHT / 2);
         g.add(cell);
       }
       for (const pad of c.pads) {
