@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <set>
 #include <vector>
 
 #include "chitri/select.hpp"
@@ -45,6 +46,16 @@ const chitri::solution& default_solution()
     return s;
 }
 
+const chitri::solution& five_pin_solution()
+{
+    static const chitri::solution s = [] {
+        chitri::params p;
+        p.pogoPins = {5, 5, 5, 5, 5, 5};
+        return chitri::solve(p);
+    }();
+    return s;
+}
+
 // Three joints link four faces, and one housing per joint can carry both nets.
 TEST(Solve, DefaultParamsVerify)
 {
@@ -52,6 +63,15 @@ TEST(Solve, DefaultParamsVerify)
     expect_verified(s);
     expect_pogo_only(s);
     EXPECT_LE(chitri::connectors_used(s).size(), 3u);
+}
+
+TEST(Solve, OneHousingPerJoint)
+{
+    for (const auto* s : {&default_solution(), &five_pin_solution()}) {
+        std::set<int> joints;
+        for (const int c : chitri::connectors_used(*s))
+            EXPECT_TRUE(joints.insert(s->b.connectors[c].seam).second) << "joint " << s->b.connectors[c].seam;
+    }
 }
 
 // Cables end at a pin's tail: no hole under a housing in use, no cable over a pin it does not end at.
@@ -69,9 +89,7 @@ TEST(Solve, NoHoleThroughAPad)
 
 TEST(Solve, FivePinConnectorsVerify)
 {
-    chitri::params p;
-    p.pogoPins = {5, 5, 5, 5, 5, 5};
-    const auto s = chitri::solve(p);
+    const auto& s = five_pin_solution();
     expect_verified(s);
     expect_pogo_only(s);
 }

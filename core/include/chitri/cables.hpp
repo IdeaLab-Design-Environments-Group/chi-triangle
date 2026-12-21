@@ -26,6 +26,10 @@ double cable_margin(const params& p);
 // Part bodies on a face as polygons, in face coordinates.
 std::vector<polygon> part_obstacles(const board& b, int face);
 
+// The same face with every candidate housing (pogo.hpp) cut from the underside, for cables that must
+// pass no housing whichever are chosen.
+face_sides clear_of_housings(const board& b, face_sides fs);
+
 // Part pad outlines on a face, in face coordinates.
 std::vector<polygon> pad_outlines(const board& b, int face);
 

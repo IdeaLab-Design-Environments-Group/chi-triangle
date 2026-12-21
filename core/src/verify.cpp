@@ -80,7 +80,7 @@ int check_cables(const routing_graph& g, const std::vector<terminal_set>& termin
             if (i < 0 || i >= static_cast<int>(g.edges.size())) continue;
             const edge& e = g.edges[i];
             if (e.kind == edge_kind::through || e.kind == edge_kind::pogo) continue;
-            // pads sit on top unless the board placed one underneath; pogo pins sit underneath
+            // a pad or pin tail is reached on the side the board put it
             layer_side pad_side = layer_side::top;
             for (const int v : {e.a, e.b})
                 if (valid_node(g, v) && (is_pad_kind(g.nodes[v].kind) || g.nodes[v].kind == node_kind::pogo_end) &&

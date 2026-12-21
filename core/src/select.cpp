@@ -4,6 +4,7 @@
 #include "chitri/pogo.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <set>
@@ -59,11 +60,18 @@ int crossings(const cable_candidate& x, const cable_candidate& y)
     return n;
 }
 
-// Whether a cable lies under housing c on its face: an underside piece passing within a cable radius of
-// it, or a hole in it.
-bool under_housing(const cable_candidate& x, const pogo_connector& c, const params& p)
+// Whether a cable clashes with housing c on its face: an underside piece passing within a cable radius of
+// it, a hole in it, or a top piece over one of its tails.
+bool under_housing(const board& b, const cable_candidate& x, const pogo_connector& c, const params& p)
 {
     const double r = p.cableDiameter / 2;
+    for (const int q : c.pairs)
+        for (const int v : {b.pogo_pin_nodes[q], b.pogo_pad_nodes[q]}) {
+            const node& tail = b.graph.nodes[v];
+            if (tail.face != x.face) continue;
+            for (const cable_segment& s : x.segments)
+                if (s.side == layer_side::top && segment_distance(tail.pos, s.a, s.b) < r) return true;
+        }
     for (const vec2& h : x.holes)
         if (pogo_covers(c, x.face, h, p.hole_diameter() / 2, p)) return true;
     for (const cable_segment& s : x.segments) {
@@ -114,12 +122,14 @@ std::vector<offered> offer_cables(const board& b, const params& p)
                 }
         for (const auto& [v, q] : pogo_at)
             if (b.graph.nodes[v].face == f.id) {
-                points.push_back({v, b.graph.nodes[v].pos, layer_side::bottom});
+                points.push_back({v, b.graph.nodes[v].pos, b.graph.nodes[v].side});
                 net_of.push_back(-1);
             }
         std::vector<vec2> slots = hole_slots(fs, points, p);
         for (const vec2& s : pin_approach_slots(fs, b, p)) slots.push_back(s);
-        const cable_graph g = build_cable_graph(fs, slots, points, p);
+        // a second graph whose underside skips every housing, so some cables survive whichever are chosen
+        const std::array<cable_graph, 2> graphs{build_cable_graph(fs, slots, points, p),
+                                                build_cable_graph(clear_of_housings(b, fs), slots, points, p)};
 
         const auto connector_of = [&](int i) {
             const auto it = pogo_at.find(points[i].node);
@@ -160,8 +170,18 @@ std::vector<offered> offer_cables(const board& b, const params& p)
                 if (pads.size() > pin_pads) pads.resize(pin_pads);
                 for (const int j : pads) pairs.insert({std::min(i, j), std::max(i, j)});
             }
-            for (const auto& [i, j] : pairs)
-                for (cable_candidate& c : cable_candidates(g, f.id, i, j, p)) {
+            for (const auto& [i, j] : pairs) {
+                std::vector<cable_candidate> found = cable_candidates(graphs[0], f.id, i, j, p);
+                const auto clears_all = [&](const cable_candidate& c) {
+                    return std::none_of(b.connectors.begin(), b.connectors.end(), [&](const pogo_connector& con) {
+                        return (con.pin_face == f.id || con.pad_face == f.id) && under_housing(b, c, con, p);
+                    });
+                };
+                if (std::none_of(found.begin(), found.end(), clears_all))
+                    for (cable_candidate& c : cable_candidates(graphs[1], f.id, i, j, p))
+                        if (std::none_of(found.begin(), found.end(), [&](const cable_candidate& d) { return d.holes == c.holes; }))
+                            found.push_back(std::move(c));
+                for (cable_candidate& c : found) {
                     const bool through_own = std::any_of(points.begin(), points.end(), [&](const solder_point& sp) {
                         const int con = connector_of(static_cast<int>(&sp - points.data()));
                         return con >= 0 && (sp.node == c.from || sp.node == c.to) &&
@@ -169,6 +189,7 @@ std::vector<offered> offer_cables(const board& b, const params& p)
                     });
                     if (!through_own) out.push_back({std::move(c), n});
                 }
+            }
         }
     }
     return out;
@@ -188,6 +209,9 @@ selection select_cables(const board& b, const params& p)
                          true);
     std::vector<int> y(b.connectors.size());
     for (std::size_t c = 0; c < b.connectors.size(); ++c) y[c] = m.add_var(p.wConnector, 0, 1, true);
+    std::map<int, std::vector<std::pair<int, double>>> per_joint;
+    for (std::size_t c = 0; c < b.connectors.size(); ++c) per_joint[b.connectors[c].seam].push_back({y[c], 1});
+    for (const auto& [joint, row] : per_joint) m.add_row(row, -1e30, 1);  // one housing per joint
     std::vector<std::vector<int>> z(b.pogos.size(), std::vector<int>(nets));
     for (std::size_t q = 0; q < b.pogos.size(); ++q) {
         std::vector<std::pair<int, double>> row;
@@ -273,7 +297,7 @@ selection select_cables(const board& b, const params& p)
                 const auto it = pogo_at.find(v);
                 return it != pogo_at.end() && b.pogos[it->second].connector == static_cast<int>(c);
             };
-            if (!ends_at(ci.from) && !ends_at(ci.to) && under_housing(ci, con, p))
+            if (!ends_at(ci.from) && !ends_at(ci.to) && under_housing(b, ci, con, p))
                 housing_clashes.push_back({static_cast<int>(i), static_cast<int>(c)});
         }
     }

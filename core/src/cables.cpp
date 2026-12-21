@@ -226,6 +226,17 @@ std::vector<polygon> part_obstacles(const board& b, int face)
     return out;
 }
 
+std::vector<polygon> housing_footprints(const board& b, int face)
+{
+    const double w = b.params.pogoHousingWidth / 2;
+    std::vector<polygon> out;
+    for (const pogo_connector& c : b.connectors) {
+        if (c.pin_face == face) out.push_back(box_polygon(c.male_centre, c.male_dir, -c.length / 2, c.length / 2, w));
+        if (c.pad_face == face) out.push_back(box_polygon(c.female_centre, c.female_dir, -c.length / 2, c.length / 2, w));
+    }
+    return out;
+}
+
 std::vector<polygon> pad_outlines(const board& b, int face)
 {
     std::vector<polygon> out;
@@ -265,6 +276,12 @@ face_sides face_free_space(const board& b, int face)
     fs.top_tri = triangulate(fs.top);
     fs.top_corners = free_corners(fs.top);
     fs.pads = pad_outlines(b, face);
+    return fs;
+}
+
+face_sides clear_of_housings(const board& b, face_sides fs)
+{
+    fs.bottom = free_region(fs.tile, housing_footprints(b, fs.face), cable_margin(b.params));
     return fs;
 }
 

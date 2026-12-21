@@ -24,6 +24,14 @@ private:
 
 chitri::board* BoardTest::b_ = nullptr;
 
+// A pin's tail passes through the tile, so its cable is soldered on the outer side.
+TEST_F(BoardTest, PogoTailsAreSolderedOnTop)
+{
+    for (std::size_t q = 0; q < b().pogos.size(); ++q)
+        for (const int v : {b().pogo_pin_nodes[q], b().pogo_pad_nodes[q]})
+            EXPECT_EQ(b().graph.nodes[v].side, chitri::layer_side::top) << "pair " << q;
+}
+
 TEST_F(BoardTest, PlacesTwelveLedsAndOneBattery)
 {
     int leds = 0;

@@ -20,6 +20,7 @@ const POGO_RADIUS = 0.35;
 const MALE_HEIGHT = 2.0;
 const FEMALE_HEIGHT = 1.2;
 const MAGNET_PROUD = 0.15;
+const TAIL_PROUD = 1.0;
 const FOLD_EASE = 0.05;
 const FOLDED = 0.995;  // fold fraction at which cuts across the inside are drawn
 const TILE_OPACITY = 0.3;
@@ -34,6 +35,15 @@ function seeThrough(m: THREE.MeshStandardMaterial, opacity: number): THREE.MeshS
 
 function standard(color: string, roughness: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, flatShading: true, side: THREE.DoubleSide });
+}
+
+// A pogo solder tail from z0 up through the tile, standing proud of its top for the cable to be soldered to.
+function tail(pos: Vec2, z0: number, mat: THREE.Material): THREE.Mesh {
+  const top = TILE_THICK + TAIL_PROUD;
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(POGO_RADIUS, POGO_RADIUS, top - z0, 12), mat);
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.set(pos[0], pos[1], (top + z0) / 2);
+  return mesh;
 }
 
 // Flat-coordinate geometry for one face; its group's matrix carries the fold.
@@ -399,13 +409,10 @@ export class FoldedView {
         pin.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - length / 2);
         male.add(pin);
         const net = c.pinNets[k] ?? null;
-        if (net !== null) {
-          // the cable meets the pin tile's underside, then runs down the riser into the housing
-          const depth = Math.max(2 * this.wireRadius, q.riser - MALE_HEIGHT);
-          this.faceGroups[c.male.face]!.add(
-            tube([[q.pin.pos[0], q.pin.pos[1], -this.wireRadius], [q.pin.pos[0], q.pin.pos[1], -depth]], net === 'PWR' ? this.materials.pwr : this.materials.gnd, this.wireRadius),
-          );
-        }
+        // solder tails: up the riser and through the pin tile, and from the female housing through its tile
+        const depth = Math.max(2 * this.wireRadius, q.riser - MALE_HEIGHT);
+        this.faceGroups[c.male.face]!.add(tail(q.pin.pos, -depth, this.materials.gold));
+        this.faceGroups[c.female.face]!.add(tail(q.pad.pos, 0, this.materials.gold));
         const pad = new THREE.Mesh(new THREE.CircleGeometry(POGO_RADIUS * 2, 16), net === null ? this.materials.gold : net === 'PWR' ? this.materials.pwr : this.materials.gnd);
         pad.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - LIFT);
         pad.rotation.x = Math.PI;

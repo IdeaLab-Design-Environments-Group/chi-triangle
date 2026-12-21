@@ -34,14 +34,14 @@ public:
         b_.graph.edges.push_back({a, b, kind, side, length});
     }
 
-    // Pins and pads sit on the inner side, so cables reach them from underneath.
+    // Each pin and pad has a tail through the tile; its cable is soldered to the tail on top.
     void add_pogos()
     {
         for (int i = 0; i < static_cast<int>(b_.pogos.size()); ++i) {
             const pogo_pair& q = b_.pogos[i];
             const int r = new_resource();
-            const int pin = add_node(node_kind::pogo_end, q.pin_face, layer_side::bottom, q.pin, r, i);
-            const int pad = add_node(node_kind::pogo_end, q.pad_face, layer_side::bottom, q.pad, r, i);
+            const int pin = add_node(node_kind::pogo_end, q.pin_face, layer_side::top, q.pin, r, i);
+            const int pad = add_node(node_kind::pogo_end, q.pad_face, layer_side::top, q.pad, r, i);
             // both ends meet at the pin tip when folded
             b_.graph.nodes[pin].folded = q.meet;
             b_.graph.nodes[pad].folded = q.meet;
