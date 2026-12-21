@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "chitri/select.hpp"
 #include "chitri/solve.hpp"
 
 namespace {
@@ -51,6 +52,13 @@ TEST(Solve, DefaultParamsVerify)
     expect_verified(s);
     expect_pogo_only(s);
     EXPECT_LE(chitri::connectors_used(s).size(), 3u);
+}
+
+// Cables end at a pin's tail: no hole under a housing in use, no cable over a pin it does not end at.
+TEST(Solve, NoCableThreadsThroughAPogoHousing)
+{
+    const auto& s = default_solution();
+    EXPECT_EQ(chitri::pogo_threading_errors(s.b, s.routes.nets), std::vector<std::string>{});
 }
 
 TEST(Solve, FivePinConnectorsVerify)

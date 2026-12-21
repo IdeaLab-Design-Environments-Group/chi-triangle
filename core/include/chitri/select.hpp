@@ -1,6 +1,7 @@
 #ifndef CHITRI_SELECT_HPP
 #define CHITRI_SELECT_HPP
 
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,10 @@ selection select_cables(const board& b, const params& p);
 // Rebuilds b's graph from the chosen cables (pads, pogo ends, holes with through edges, one edge per
 // straight piece) and returns each net's route over it.
 std::vector<net_route> apply_selection(board& b, const selection& s);
+
+// A cable cannot be threaded through a pogo housing: per housing in use, holes under it and cable pieces
+// passing within a cable radius of a pin or pad they do not end at.
+std::vector<std::string> pogo_threading_errors(const board& b, const std::vector<net_route>& routes);
 
 }  // namespace chitri
 

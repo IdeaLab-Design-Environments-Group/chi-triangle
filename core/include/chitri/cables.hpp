@@ -73,6 +73,10 @@ struct cable_graph {
     std::vector<int> solder_node;   // per solder point: board graph node
 };
 
+// One hole slot per pogo end on the face, just outside its housing towards the face centre (every other
+// pin a wire pitch further), so a cable reaches the pin's tail from underneath past no other pin.
+std::vector<vec2> pin_approach_slots(const face_sides& fs, const board& b, const params& p);
+
 cable_graph build_cable_graph(const face_sides& fs, const std::vector<vec2>& slots,
                               const std::vector<solder_point>& points, const params& p);
 

@@ -13,6 +13,7 @@ namespace chitri {
 namespace {
 
 constexpr int max_rounds = 30;  // solves with conflicts added lazily
+constexpr std::size_t pin_pads = 2;  // pads each pogo end is paired with, nearest first
 
 bool is_pad(node_kind k) { return k == node_kind::led_pad || k == node_kind::battery_pad; }
 
@@ -25,6 +26,13 @@ std::map<int, int> pogo_of_node(const board& b)
         out[b.pogo_pad_nodes[i]] = static_cast<int>(i);
     }
     return out;
+}
+
+double segment_distance(const vec2& q, const vec2& a, const vec2& b)
+{
+    const vec2 d = b - a;
+    const double t = d.squaredNorm() > 0 ? std::clamp((q - a).dot(d) / d.squaredNorm(), 0.0, 1.0) : 0.0;
+    return (q - (a + t * d)).norm();
 }
 
 bool holes_clash(const cable_candidate& x, const cable_candidate& y, double min_gap)
@@ -70,6 +78,22 @@ bool under_housing(const cable_candidate& x, const pogo_connector& c, const para
     return false;
 }
 
+// A cable ending at a pin of housing c reaches the pin's tail from outside: no hole under c, and no
+// piece within a cable radius of c's other pins and pads.
+bool threads_housing(const board& b, const cable_candidate& x, const pogo_connector& c, const params& p)
+{
+    for (const vec2& h : x.holes)
+        if (pogo_covers(c, x.face, h, p.hole_diameter() / 2, p)) return true;
+    for (const int q : c.pairs)
+        for (const int v : {b.pogo_pin_nodes[q], b.pogo_pad_nodes[q]}) {
+            const node& e = b.graph.nodes[v];
+            if (v == x.from || v == x.to || e.face != x.face) continue;
+            for (const cable_segment& s : x.segments)
+                if (segment_distance(e.pos, s.a, s.b) < p.cableDiameter / 2) return true;
+        }
+    return false;
+}
+
 struct offered {
     cable_candidate cable;
     int net{};
@@ -94,7 +118,8 @@ std::vector<offered> offer_cables(const board& b, const params& p)
                 points.push_back({v, b.graph.nodes[v].pos, layer_side::bottom});
                 net_of.push_back(-1);
             }
-        const std::vector<vec2> slots = hole_slots(fs, points, p);
+        std::vector<vec2> slots = hole_slots(fs, points, p);
+        for (const vec2& s : pin_approach_slots(fs, b, p)) slots.push_back(s);
         const cable_graph g = build_cable_graph(fs, slots, points, p);
 
         const auto connector_of = [&](int i) {
@@ -124,8 +149,27 @@ std::vector<offered> offer_cables(const board& b, const params& p)
                 if (static_cast<int>(near.size()) > p.cableNeighbours) near.resize(p.cableNeighbours);
                 for (const int j : near) pairs.insert({std::min(i, j), std::max(i, j)});
             }
+            // and each pogo end to its nearest pads, so every pin has a way in
+            for (const int i : mine) {
+                if (net_of[i] >= 0) continue;
+                std::vector<int> pads;
+                for (const int j : mine)
+                    if (net_of[j] >= 0) pads.push_back(j);
+                std::sort(pads.begin(), pads.end(), [&](int x, int y) {
+                    return (points[x].pos - points[i].pos).norm() < (points[y].pos - points[i].pos).norm();
+                });
+                if (pads.size() > pin_pads) pads.resize(pin_pads);
+                for (const int j : pads) pairs.insert({std::min(i, j), std::max(i, j)});
+            }
             for (const auto& [i, j] : pairs)
-                for (cable_candidate& c : cable_candidates(g, f.id, i, j, p)) out.push_back({std::move(c), n});
+                for (cable_candidate& c : cable_candidates(g, f.id, i, j, p)) {
+                    const bool through_own = std::any_of(points.begin(), points.end(), [&](const solder_point& sp) {
+                        const int con = connector_of(static_cast<int>(&sp - points.data()));
+                        return con >= 0 && (sp.node == c.from || sp.node == c.to) &&
+                               threads_housing(b, c, b.connectors[con], p);
+                    });
+                    if (!through_own) out.push_back({std::move(c), n});
+                }
         }
     }
     return out;
@@ -272,6 +316,45 @@ selection select_cables(const board& b, const params& p)
         for (int n = 0; n < nets; ++n)
             if (on(z[q][n])) s.pogo_use.push_back({static_cast<int>(q), n});
     return s;
+}
+
+std::vector<std::string> pogo_threading_errors(const board& b, const std::vector<net_route>& routes)
+{
+    const routing_graph& g = b.graph;
+    const params& p = b.params;
+    const std::map<int, int> pogo_at = pogo_of_node(b);
+    std::set<int> used;
+    for (const net_route& r : routes)
+        for (const int e : r.edges)
+            if (g.edges[e].kind == edge_kind::pogo) used.insert(b.pogos[pogo_at.at(g.edges[e].a)].connector);
+    std::vector<std::string> out;
+    const double r = p.cableDiameter / 2;
+    for (const int c : used) {
+        const pogo_connector& con = b.connectors[c];
+        std::vector<int> ends;
+        for (const int q : con.pairs) {
+            ends.push_back(b.pogo_pin_nodes[q]);
+            ends.push_back(b.pogo_pad_nodes[q]);
+        }
+        for (const net_route& route : routes)
+            for (const int e : route.edges) {
+                const edge& ed = g.edges[e];
+                const node& a = g.nodes[ed.a];
+                const node& bn = g.nodes[ed.b];
+                if (ed.kind == edge_kind::through && a.kind == node_kind::hole &&
+                    pogo_covers(con, a.face, a.pos, p.hole_diameter() / 2, p))
+                    out.push_back(route.net + ": hole " + std::to_string(a.source_id) + " under connector " +
+                                  std::to_string(c));
+                if ((ed.kind != edge_kind::run && ed.kind != edge_kind::pad) || a.face != bn.face) continue;
+                for (const int v : ends) {
+                    if (v == ed.a || v == ed.b || g.nodes[v].face != a.face) continue;
+                    if (segment_distance(g.nodes[v].pos, a.pos, bn.pos) < r)
+                        out.push_back(route.net + ": cable over pogo end " + std::to_string(v) + " of connector " +
+                                      std::to_string(c));
+                }
+            }
+    }
+    return out;
 }
 
 std::vector<net_route> apply_selection(board& b, const selection& s)

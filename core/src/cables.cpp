@@ -9,6 +9,7 @@
 #include <map>
 #include <queue>
 #include <set>
+#include <tuple>
 #include <utility>
 
 namespace chitri {
@@ -19,6 +20,8 @@ constexpr double coin_cell_radius = 10.0;  // CR2032: 20 mm across
 constexpr int cell_sides = 32;
 constexpr double same_point = 1e-6;
 constexpr double pass_step = 0.25;  // mm between tried pass-through positions
+constexpr int pass_shifts = 2;
+constexpr int pad_ring_slots = 8;    // hole slots tried around each top pad       // pass-through positions tried per piece end
 
 polygon box_polygon(const vec2& centre, const vec2& axis, double lo_x, double hi_x, double half_y)
 {
@@ -249,7 +252,45 @@ std::vector<vec2> hole_slots(const face_sides& fs, const std::vector<solder_poin
                 continue;
             slots.push_back(q);
         }
+    // a ring around each top pad, so several cables leaving one pad can each dive through their own hole
+    const double ring = p.hole_diameter() + p.holeWeb;
+    for (const solder_point& sp : points) {
+        if (sp.side != layer_side::top) continue;
+        for (int k = 0; k < pad_ring_slots; ++k) {
+            const double a = 2 * M_PI * k / pad_ring_slots;
+            const vec2 q = sp.pos + ring * vec2(std::cos(a), std::sin(a));
+            if (!hole_fits(fs, q, p)) continue;
+            if (std::any_of(slots.begin(), slots.end(), [&](const vec2& s) { return (s - q).norm() < p.hole_diameter() + p.holeWeb; }))
+                continue;
+            slots.push_back(q);
+        }
+    }
     return slots;
+}
+
+std::vector<vec2> pin_approach_slots(const face_sides& fs, const board& b, const params& p)
+{
+    vec2 centre = vec2::Zero();
+    for (const vec2& c : fs.tile) centre += c;
+    centre /= static_cast<double>(fs.tile.size());
+    std::vector<vec2> out;
+    for (const pogo_connector& c : b.connectors) {
+        if (c.pin_face != fs.face && c.pad_face != fs.face) continue;
+        const vec2& dir = c.pin_face == fs.face ? c.male_dir : c.female_dir;
+        const vec2& mid = c.pin_face == fs.face ? c.male_centre : c.female_centre;
+        vec2 in(-dir.y(), dir.x());
+        if (in.dot(centre - mid) < 0) in = -in;
+        for (std::size_t k = 0; k < c.pairs.size(); ++k) {
+            const int q = c.pairs[k];
+            const int v = c.pin_face == fs.face ? b.pogo_pin_nodes[q] : b.pogo_pad_nodes[q];
+            // every other pin a wire pitch further out: neighbouring slots one pin pitch apart would clash
+            const double reach = p.pogoHousingWidth / 2 + p.hole_diameter() / 2 + p.holeWeb +
+                                 static_cast<double>(k % 2) * p.wire_pitch();
+            const vec2 s = b.graph.nodes[v].pos + in * reach;
+            if (hole_fits(fs, s, p)) out.push_back(s);
+        }
+    }
+    return out;
 }
 
 cable_graph build_cable_graph(const face_sides& fs, const std::vector<vec2>& slots,
@@ -300,6 +341,7 @@ cable_graph build_cable_graph(const face_sides& fs, const std::vector<vec2>& slo
     }
 
     const double gap = p.hole_diameter() / 2 + p.holeWeb;  // hole kept off the piece's ends
+    const double hole_spacing = p.hole_diameter() + p.holeWeb;
     for (const end& u : starts)
         for (const end& v : ends) {
             const double len = (v.pos - u.pos).norm();
@@ -310,20 +352,36 @@ cable_graph build_cable_graph(const face_sides& fs, const std::vector<vec2>& slo
                     continue;
                 }
                 // dive: two pass-through holes, the middle on the other side
-                vec2 h1;
-                vec2 h2;
-                if (len > 2 * gap + p.wire_pitch() &&
-                    find_pass(fs, u.pos, v.pos, u.side, gap, len - gap - p.wire_pitch(), p, h1) &&
-                    find_pass(fs, v.pos, h1, v.side, gap, (v.pos - h1).norm() - p.wire_pitch(), p, h2))
-                    g.out[u.node].push_back({v.node, len, {h1, h2}, u.side});
+                // and the same one hole spacing further in, so two cables leaving one pad need not share a hole
+                if (len <= 2 * gap + p.wire_pitch()) continue;
+                double from_u = gap;
+                for (int shift = 0; shift < pass_shifts; ++shift) {
+                    vec2 h1;
+                    vec2 h2;
+                    if (!find_pass(fs, u.pos, v.pos, u.side, from_u, len - gap - p.wire_pitch(), p, h1)) break;
+                    double from_v = gap;
+                    for (int shift2 = 0; shift2 < pass_shifts; ++shift2) {
+                        if (!find_pass(fs, v.pos, h1, v.side, from_v, (v.pos - h1).norm() - p.wire_pitch(), p, h2)) break;
+                        g.out[u.node].push_back({v.node, len, {h1, h2}, u.side});
+                        from_v = (h2 - v.pos).norm() + hole_spacing;
+                    }
+                    from_u = (h1 - u.pos).norm() + hole_spacing;
+                }
             } else if (len > 2 * gap) {
-                // the hole as near either end as it fits: two choices for where the side changes
-                vec2 h;
-                if (find_pass(fs, u.pos, v.pos, u.side, gap, len - gap, p, h))
-                    g.out[u.node].push_back({v.node, len, {h}, u.side});
-                vec2 k;
-                if (find_pass(fs, v.pos, u.pos, v.side, gap, len - gap, p, k) && (k - h).norm() > p.wire_pitch())
-                    g.out[u.node].push_back({v.node, len, {k}, u.side});
+                // the hole as near either end as it fits, and one hole spacing further in
+                std::vector<vec2> placed;
+                for (const auto& [a, b, sa] : {std::tuple{u.pos, v.pos, u.side}, std::tuple{v.pos, u.pos, v.side}}) {
+                    double from = gap;
+                    for (int shift = 0; shift < pass_shifts; ++shift) {
+                        vec2 h;
+                        if (!find_pass(fs, a, b, sa, from, len - gap, p, h)) break;
+                        from = (h - a).norm() + hole_spacing;
+                        if (std::any_of(placed.begin(), placed.end(), [&](const vec2& q) { return (q - h).norm() < hole_spacing; }))
+                            continue;
+                        placed.push_back(h);
+                        g.out[u.node].push_back({v.node, len, {h}, u.side});
+                    }
+                }
             }
         }
     return g;
