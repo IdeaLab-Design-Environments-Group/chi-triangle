@@ -88,10 +88,15 @@ export interface PogoConnector {
   pins: number;
   male: Housing;
   female: Housing;
-  length: number;
+  length: number;  // male flange
   width: number;
+  femaleLength: number;
+  femaleWidth: number;
+  maleHeight: number;
+  femaleHeight: number;
   magnetDiameter: number;
-  standoff: number;
+  magnetOffset: number;
+  standoff: number;  // pad tile to mating face
   pairs: readonly number[];
   pinNets: readonly (NetName | null)[];
   used: boolean;

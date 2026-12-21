@@ -47,6 +47,16 @@ TEST(Pogo, HousingGrowsOnePitchPerPin)
     EXPECT_NEAR(chitri::pogo_housing_length(5, p) - chitri::pogo_housing_length(4, p), p.pogoPitch, 1e-12);
 }
 
+// MPM-VB0-102 to -105 drawings: flange 18.90 to 26.40, magnets 11.00 to 18.50 apart.
+TEST(Pogo, DefaultsMatchTheEdacDrawings)
+{
+    const chitri::params p;
+    EXPECT_NEAR(chitri::pogo_housing_length(2, p), 18.9, 1e-9);
+    EXPECT_NEAR(chitri::pogo_housing_length(5, p), 26.4, 1e-9);
+    EXPECT_NEAR(p.pogoPitch + 2 * p.pogoMagnetOffset, 11.0, 1e-9);
+    EXPECT_NEAR(4 * p.pogoPitch + 2 * p.pogoMagnetOffset, 18.5, 1e-9);
+}
+
 TEST(Pogo, EachJointUsesItsOwnPinCount)
 {
     auto p = any_angle();
@@ -130,12 +140,13 @@ TEST(Pogo, FemaleHousingLiesNextToItsJoint)
     const auto net = chitri::make_tet_net(p.L);
     const auto set = chitri::pogo_candidates(net, p);
     ASSERT_FALSE(set.connectors.empty());
-    EXPECT_GE(p.pogoPadSetback, p.pogoHousingWidth / 2);  // the housing stays on its tile
+    const auto g = chitri::pogo_geometry(std::acos(1.0 / 3.0), p);
+    EXPECT_GE(g.pad_setback, p.pogoHousingWidth / 2);  // the housing stays on its tile
     const auto joints = chitri::net_joints(net);
     for (const auto& c : set.connectors) {
         const auto& s = joints[c.seam];
         const int side = c.pad_face == s.face_a ? s.side_a : s.side_b;
-        EXPECT_NEAR(dist_to_side(net.faces[c.pad_face], side, c.female_centre), p.pogoPadSetback, 1e-9);
+        EXPECT_NEAR(dist_to_side(net.faces[c.pad_face], side, c.female_centre), g.pad_setback, 1e-9);
         EXPECT_TRUE(inside(net.faces[c.pin_face], c.male_centre));
     }
 }
@@ -239,6 +250,7 @@ TEST(PogoOverlap, NoTwoHousingsShareTileArea)
 
 namespace {
 
+// EDAC housings run 18.9 to 26.4 mm; 5 pins need the default 70 mm edges.
 TEST(PogoPlacement, EveryJointGetsAConnectorForAnyPinCount)
 {
     for (const int pins : {2, 3, 4, 5}) {
@@ -299,12 +311,13 @@ int connectors_on(const chitri::pogo_set& set, int joint)
         std::count_if(set.connectors.begin(), set.connectors.end(), [&](const auto& c) { return c.seam == joint; }));
 }
 
-TEST(PogoPlacement, SeveralConnectorsPerJointAtDefaults)
+// Every joint gets one housing before any joint gets a second.
+TEST(PogoPlacement, EveryJointGetsOneAtDefaults)
 {
     const chitri::params p;
     const auto set = chitri::pogo_candidates(chitri::make_tet_net(p.L), p);
     for (int s = 0; s < 6; ++s) {
-        EXPECT_GE(connectors_on(set, s), 2) << "joint " << s;
+        EXPECT_GE(connectors_on(set, s), 1) << "joint " << s;
         EXPECT_LE(connectors_on(set, s), p.pogoCandidatesPerJoint) << "joint " << s;
     }
     for (std::size_t i = 0; i < set.connectors.size(); ++i)
@@ -383,35 +396,39 @@ TEST(PogoIntervals, EveryPinLiesInAnInterval)
     }
 }
 
-TEST(PogoGeometry, TetrahedronKeepsTheParams)
+// The MPM back corner nearest the joint just touches the pin tile: 3.95 + 9.8 / tan(70.53 deg) from the seam.
+TEST(PogoGeometry, TetrahedronSetsThePadsBackForTheMaleHousing)
 {
     const chitri::params p;
-    const auto g = chitri::pogo_geometry(std::acos(1.0 / 3.0), p);
+    const double a = std::acos(1.0 / 3.0);
+    const auto g = chitri::pogo_geometry(a, p);
     EXPECT_EQ(g.standoff, p.pogoStandoff);
-    EXPECT_EQ(g.pad_setback, p.pogoPadSetback);
-    EXPECT_NEAR(g.riser_angle, M_PI - std::acos(1.0 / 3.0), 1e-12);
+    EXPECT_NEAR(g.pad_setback, 3.95 + 9.8 / std::tan(a), 1e-9);
+    EXPECT_NEAR(g.riser_angle, M_PI - a, 1e-12);
 }
 
-// Across the joint: the riser stays above the pin tile and its foot no nearer the edge than the pad.
-TEST(PogoGeometry, EveryConvexDihedralGivesARiser)
+// Across the joint: the whole male housing, back corners included, stays on the inner side of the pin tile.
+TEST(PogoGeometry, EveryConvexDihedralKeepsTheMaleHousingInside)
 {
     const chitri::params p;
+    const double back = p.pogoStandoff + p.pogoMaleHeight;
     for (double deg = 20; deg <= 170; deg += 10) {
         const double a = deg * M_PI / 180;
         const auto g = chitri::pogo_geometry(a, p);
-        EXPECT_GT(g.pad_setback * std::sin(a) - g.standoff * std::cos(a), 0) << deg;
-        EXPECT_GE(g.pin_setback, g.pad_setback - 1e-9) << deg;
+        EXPECT_GE((g.pad_setback - p.pogoHousingWidth / 2) * std::sin(a) - back * std::cos(a), -1e-9) << deg;
+        EXPECT_GE(g.pin_setback, p.pogoHousingWidth / 2 - 1e-9) << deg;  // male footprint on its tile
         EXPECT_GE(g.standoff, p.pogoStandoff) << deg;
+        if (deg <= 90) EXPECT_EQ(g.standoff, p.pogoStandoff) << deg;
         EXPECT_GE(g.pad_setback, p.pogoPadSetback) << deg;
     }
 }
 
-TEST(PogoGeometry, CubeJointRaisesTheStandoffToTheSetback)
+TEST(PogoGeometry, CubeJointSetsThePadsBackByHalfTheHousing)
 {
     const chitri::params p;
     const auto g = chitri::pogo_geometry(M_PI / 2, p);
-    EXPECT_NEAR(g.pad_setback, p.pogoPadSetback, 1e-12);
-    EXPECT_NEAR(g.standoff, std::max(p.pogoStandoff, p.pogoPadSetback), 1e-12);
+    EXPECT_NEAR(g.pad_setback, p.pogoHousingWidth / 2, 1e-12);
+    EXPECT_NEAR(g.standoff, p.pogoStandoff, 1e-12);
     EXPECT_NEAR(g.pin_setback, g.standoff, 1e-12);
 }
 

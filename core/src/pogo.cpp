@@ -4,6 +4,7 @@
 #include <array>
 #include <utility>
 #include <cmath>
+#include <numeric>
 #include <optional>
 
 #include <Eigen/Geometry>
@@ -59,6 +60,11 @@ std::optional<pogo_pair> make_pair(const net& net, int pin_face, int pad_face, i
     const vec3 pin_normal = folded_normal(pf);
     q.riser = -pin_normal.dot(q.base - pf.folded[0]);
     if (q.riser <= 0) return std::nullopt;
+    // the male housing, back corners included, stays on the inner side of the pin tile
+    const vec3 across = qf.rotation * lift(inward_normal(qf, pad_side)) * (p.pogoHousingWidth / 2);
+    const vec3 back = q.base + axis * p.pogoMaleHeight;
+    for (const vec3& corner : {vec3{back + across}, vec3{back - across}})
+        if (-pin_normal.dot(corner - pf.folded[0]) < -1e-9) return std::nullopt;
     const vec3 foot = q.base + pin_normal * q.riser;
     q.pin = (pf.rotation.transpose() * (foot - pf.offset)).head<2>();
     if (!inside(pf, q.pin)) return std::nullopt;
@@ -95,6 +101,7 @@ pogo_connector shape_of(int seam_id, const std::vector<pogo_pair>& row, const jo
     c.pin_face = row.front().pin_face;
     c.pad_face = row.front().pad_face;
     c.length = pogo_housing_length(pins, p);
+    c.female_length = pogo_female_length(pins, p);
     c.standoff = jg.standoff;
     c.male_dir = (row.back().pin - row.front().pin).normalized();
     c.female_dir = (row.back().pad - row.front().pad).normalized();
@@ -138,13 +145,12 @@ bool boxes_overlap(const box& a, const box& b)
     return true;
 }
 
-bool housings_overlap(const pogo_connector& a, const pogo_connector& b, double width, double margin)
+bool housings_overlap(const pogo_connector& a, const pogo_connector& b, const params& p, double margin)
 {
     const auto housings = [&](const pogo_connector& c) {
-        const double hl = c.length / 2 + margin;
-        const double hw = width / 2 + margin;
-        return std::array<std::pair<int, box>, 2>{std::pair{c.pin_face, box{c.male_centre, c.male_dir, hl, hw}},
-                                                  std::pair{c.pad_face, box{c.female_centre, c.female_dir, hl, hw}}};
+        const box male{c.male_centre, c.male_dir, c.length / 2 + margin, p.pogoHousingWidth / 2 + margin};
+        const box female{c.female_centre, c.female_dir, c.female_length / 2 + margin, p.pogoFemaleWidth / 2 + margin};
+        return std::array<std::pair<int, box>, 2>{std::pair{c.pin_face, male}, std::pair{c.pad_face, female}};
     };
     for (const auto& [fa, ba] : housings(a))
         for (const auto& [fb, bb] : housings(b))
@@ -254,9 +260,9 @@ std::optional<std::vector<std::vector<pogo_pair>>> make_group(const net& net, in
     return rows;
 }
 
-// Largest group that fits one interval and keeps clear of housings on other joints; off centre only if the
-// centred group crowds a corner.
-std::vector<pogo_connector> place_joint(const net& net, const joint& j, int joint_id,
+// Largest group of up to max_count that fits one interval and keeps clear of housings already placed; off
+// centre only if the centred group crowds a corner or another housing.
+std::vector<pogo_connector> place_joint(const net& net, const joint& j, int joint_id, int max_count,
                                         const std::vector<pogo_connector>& placed,
                                         std::vector<std::vector<pogo_pair>>& rows_out, const params& p)
 {
@@ -265,10 +271,10 @@ std::vector<pogo_connector> place_joint(const net& net, const joint& j, int join
     std::sort(iv.begin(), iv.end(), [](const auto& a, const auto& b) { return a.second - a.first > b.second - b.first; });
     const auto clear = [&](const pogo_connector& c) {
         return std::none_of(placed.begin(), placed.end(), [&](const pogo_connector& other) {
-            return housings_overlap(c, other, p.pogoHousingWidth, p.pogoConnectorGap / 2);
+            return housings_overlap(c, other, p, p.pogoConnectorGap / 2);
         });
     };
-    for (int count = p.pogoCandidatesPerJoint; count > 0; --count)
+    for (int count = max_count; count > 0; --count)
         for (const auto& range : iv)
             for (int step = 0; step * shift_step <= o.length; ++step)
                 for (const double shift : {step * shift_step, -step * shift_step}) {
@@ -301,13 +307,13 @@ joint_geometry pogo_geometry(double dihedral, const params& p)
     g.dihedral = dihedral;
     g.riser_angle = M_PI - dihedral;
     g.standoff = p.pogoStandoff;
-    g.pad_setback = p.pogoPadSetback;
-    // a flat or reflex joint has no section that works; its pins fail the riser check
-    if (dihedral > 0 && dihedral < M_PI) {
-        // twice the setback where the riser would vanish keeps it as tall as standoff * cos(dihedral)
-        if (dihedral < M_PI / 2) g.pad_setback = std::max(g.pad_setback, 2 * g.standoff / std::tan(dihedral));
-        g.standoff = std::max(g.standoff, g.pad_setback * std::tan(dihedral / 2));
-    }
+    g.pad_setback = std::max(p.pogoPadSetback, p.pogoHousingWidth / 2);
+    // far enough in that the male back corner nearest the joint stays above the pin tile
+    if (dihedral > 0 && dihedral < M_PI / 2)
+        g.pad_setback = std::max(g.pad_setback, p.pogoHousingWidth / 2 + (p.pogoStandoff + p.pogoMaleHeight) / std::tan(dihedral));
+    // an obtuse joint lifts the female housing on a spacer so the male one stays on its tile
+    if (dihedral > M_PI / 2 && dihedral < M_PI)
+        g.standoff = std::max(g.standoff, (p.pogoHousingWidth / 2 - g.pad_setback * std::cos(dihedral)) / std::sin(dihedral));
     g.pin_setback = g.pad_setback * std::cos(dihedral) + g.standoff * std::sin(dihedral);
     return g;
 }
@@ -336,19 +342,28 @@ std::vector<joint> net_joints(const net& net)
 
 double pogo_housing_length(int pins, const params& p) { return (pins - 1) * p.pogoPitch + 2 * p.pogoHousingEnd; }
 
+double pogo_female_length(int pins, const params& p) { return (pins - 1) * p.pogoPitch + 2 * p.pogoFemaleEnd; }
+
 pogo_set pogo_candidates(const net& net, const params& p)
 {
     const std::vector<joint> joints = net_joints(net);
     std::vector<pogo_connector> placed;
-    pogo_set out;
-    for (int s = 0; s < static_cast<int>(joints.size()); ++s) {
-        std::vector<std::vector<pogo_pair>> rows;
-        const std::vector<pogo_connector> shapes = place_joint(net, joints[s], s, placed, rows, p);
-        for (std::size_t k = 0; k < shapes.size(); ++k) {
-            placed.push_back(shapes[k]);
-            commit(shapes[k], std::move(rows[k]), out);
+    std::vector<std::vector<pogo_pair>> placed_rows;
+    // one housing on every joint before any joint takes a second
+    for (int round = 0; round < p.pogoCandidatesPerJoint; ++round)
+        for (int s = 0; s < static_cast<int>(joints.size()); ++s) {
+            std::vector<std::vector<pogo_pair>> rows;
+            const std::vector<pogo_connector> shapes = place_joint(net, joints[s], s, 1, placed, rows, p);
+            for (std::size_t k = 0; k < shapes.size(); ++k) {
+                placed.push_back(shapes[k]);
+                placed_rows.push_back(std::move(rows[k]));
+            }
         }
-    }
+    std::vector<std::size_t> order(placed.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return placed[a].seam < placed[b].seam; });
+    pogo_set out;
+    for (const std::size_t k : order) commit(placed[k], std::move(placed_rows[k]), out);
     return out;
 }
 
@@ -359,13 +374,13 @@ std::vector<std::pair<double, double>> closing_intervals(const net& net, const j
 
 bool pogo_overlap(const pogo_connector& a, const pogo_connector& b, const params& p)
 {
-    return housings_overlap(a, b, p.pogoHousingWidth, 0);
+    return housings_overlap(a, b, p, 0);
 }
 
 bool pogo_covers(const pogo_connector& c, int face, const vec2& q, double margin, const params& p)
 {
     if (face == c.pin_face && in_box(c.male_centre, c.male_dir, c.length, p.pogoHousingWidth, q, margin)) return true;
-    return face == c.pad_face && in_box(c.female_centre, c.female_dir, c.length, p.pogoHousingWidth, q, margin);
+    return face == c.pad_face && in_box(c.female_centre, c.female_dir, c.female_length, p.pogoFemaleWidth, q, margin);
 }
 
 }  // namespace chitri

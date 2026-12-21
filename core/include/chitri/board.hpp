@@ -45,7 +45,7 @@ struct hole_site {
 };
 
 struct board {
-    chitri::params params;  // as given, with pogoPitch taken from the pin header footprint
+    chitri::params params;
     chitri::net net;
     std::vector<pogo_connector> connectors;
     std::vector<pogo_pair> pogos;

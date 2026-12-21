@@ -134,7 +134,6 @@ board build_board(const params& p, chitri::net net)
     board b;
     const parts_library lib = load_parts_library(default_footprint_dir());
     b.params = p;
-    b.params.pogoPitch = lib.connector_pitch;
     b.net = std::move(net);
     pogo_set pogo = pogo_candidates(b.net, b.params);
     b.connectors = std::move(pogo.connectors);

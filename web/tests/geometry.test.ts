@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeToward, fanTriangles, heightAbove, hingeArc, insetPolygon, magnetOffset, roundCorners, stadium, toLocal, wireChains, padOutline, cableSizes, bumpOver, bodyOutline } from '../src/geometry';
+import { easeToward, fanTriangles, heightAbove, hingeArc, insetPolygon, roundCorners, stadium, toLocal, wireChains, padOutline, cableSizes, bumpOver, bodyOutline } from '../src/geometry';
 import { foldPoint } from '../src/fold';
 import type { Segment, Vec2, Vec3 } from '../src/types';
 import { sample } from './helpers';
@@ -246,14 +246,6 @@ describe('stadium', () => {
       const b = pts[(i + 1) % pts.length]!;
       expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(1e-6);
     }
-  });
-});
-
-describe('magnetOffset', () => {
-  it('centres each magnet in the housing end beyond the pin row', () => {
-    // 2 pins at 2.54, housing ends 4 mm long
-    expect(magnetOffset(2.54 + 8, 2, 2.54)).toBeCloseTo(1.27 + 2, 12);
-    expect(magnetOffset(4 * 2.5 + 6, 5, 2.5)).toBeCloseTo(5 + 1.5, 12);
   });
 });
 

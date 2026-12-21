@@ -1,5 +1,5 @@
 import { BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, IDLE_COLOR, MAGNET, MASK, NET_COLOR, SEAM, TILE } from './colors';
-import { bodyOutline, cableSizes, insetPolygon, magnetOffset, padOutline, stadium } from './geometry';
+import { bodyOutline, cableSizes, insetPolygon, padOutline, stadium } from './geometry';
 import { el } from './svg';
 import type { Face, Housing, PogoConnector, RouteResult, Vec2 } from './types';
 
@@ -56,21 +56,20 @@ function drawHoles(g: Element, r: RouteResult): void {
   }
 }
 
-function drawHousing(g: Element, c: PogoConnector, h: Housing, fill: string, pitch: number): void {
-  el('polygon', { points: pointsAttr(stadium(h.pos, h.dir, c.length, c.width)), fill }, g);
-  const m = magnetOffset(c.length, c.pins, pitch);
+function drawHousing(g: Element, c: PogoConnector, h: Housing, size: readonly [number, number], fill: string): void {
+  el('polygon', { points: pointsAttr(stadium(h.pos, h.dir, size[0], size[1])), fill }, g);
+  const m = c.magnetOffset;
   for (const end of [-1, 1]) {
     el('circle', { cx: h.pos[0] + h.dir[0] * m * end, cy: h.pos[1] + h.dir[1] * m * end, r: c.magnetDiameter / 2, fill: MAGNET }, g);
   }
 }
 
 function drawConnectors(g: Element, r: RouteResult, layers: Layers): void {
-  const pitch = typeof r.params.pogoPitch === 'number' ? r.params.pogoPitch : 2.54;
   for (const c of r.pogoConnectors) {
     if (!c.used && !layers.pogoCandidates) continue;
     const group = el('g', { opacity: c.used ? 1 : 0.35 }, g);
-    drawHousing(group, c, c.male, HOUSING, pitch);
-    drawHousing(group, c, c.female, HOUSING_FEMALE, pitch);
+    drawHousing(group, c, c.male, [c.length, c.width], HOUSING);
+    drawHousing(group, c, c.female, [c.femaleLength, c.femaleWidth], HOUSING_FEMALE);
     c.pairs.forEach((id, k) => {
       const p = r.pogoPairs[id]!;
       const net = c.pinNets[k] ?? null;

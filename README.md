@@ -53,15 +53,15 @@ Physical sizes come from real parts, not free parameters. `route` reads them at 
 |---|---|---|
 | LED | `LED_1206` | pads 1.4 × 1.7 mm, 3.4 mm apart; courtyard 5.2 × 2.2 mm |
 | Battery | `Battery-Holder_Coin-Cell_CR2032_Linx_BAT-HLD-001` | + tab 11.45 mm off centre, − pad Ø 17.8 mm under the cell; courtyard 25.73 × 16.04 mm |
-| Pogo pin pitch | `PinHeader_01x02…05_P2.54mm_Horizontal_SMD` | 2.54 mm, checked equal across all four headers |
+| Pogo connector | EDAC MPM-VB0-10x (male) / MPF-VB0-10x (female) drawings, 2 to 5 pins | pitch 2.50 mm; male flange (pins − 1) × 2.5 + 16.4 by 7.9 mm, 5.2 mm tall; female (pins − 1) × 2.5 + 15.4 by 6.9 mm, 4.6 mm tall; magnets Ø 4.05 mm, 4.25 mm beyond the end pins |
 | Cable | UL1007 22 AWG 7/30, Southwire nominal OD | Ø 1.57 mm; hole Ø 1.77 mm (`holeClearance` 0.2); lane pitch 3.07 mm (`holeWeb` 1.3) |
 
-- `wirePitch`, `holeDiameter` and `pogoPitch` are no longer inputs. `route` writes the values it used into `params` in the result.
+- `wirePitch` and `holeDiameter` are no longer inputs. `route` writes the values it used into `params` in the result.
 - `cableAwg` accepts only 22.
 - No hole is placed under a part's courtyard.
 - The UI has no parameter sliders. The only control is the connector size per joint. Sizes come from the parts, and the cost weights are fixed at their tuned defaults; both can still be set through `route --params`. Below 50 mm the CR2032 holder does not fit on the centre face.
 - **Cables go round parts.** Parts are rigid bodies. A cable on top keeps one cable radius off the coin cell (20 mm), the holder body (from the inner edge of the + tab to the far end of the footprint) and the sides of each LED package (between its pads). The viewer draws these same bodies. The holder's − pad lies under the cell, so its cable is soldered from underneath, coming up through the tile.
-- Not from a part: the LED body height (0.9 mm) and holder height (1.0 mm) in the 3D view, `holeClearance`, `holeWeb`, and the pogo housing sizes below. The CR2032 cell is drawn at its standard 20 × 3.2 mm.
+- Not from a part: the LED body height (0.9 mm) and holder height (1.0 mm) in the 3D view, `holeClearance` and `holeWeb`. The fab library has no magnetic pogo connector, so its sizes come from the EDAC part drawings (https://edac.net/series/mpm). The CR2032 cell is drawn at its standard 20 × 3.2 mm.
 
 ## Results at default params (L = 60 mm, 2-pin connectors)
 
@@ -87,7 +87,8 @@ Faces connect only through pogo connectors, so no setting crosses a hinge or cut
   - **One housing per joint**, placed nearest the middle of the stretch where every pin passes the 15° rule, in 0.25 mm steps. It may not come within `pogoConnectorGap` of another housing on the same tile, and holes under any housing or riser are removed.
   - **Fewer housings.** Opening a housing no net uses yet costs `wConnector` (default 10), so the second net takes a spare pin in a housing the first net already opened. After routing, `solve` drops the least-used housing and re-routes, keeping the drop only if the result still verifies on fewer housings. Three joints link the four faces, so the default uses 3.
   - **A cable locks at a pogo pin as at a hole:** a cable that runs to a pin crosses on it, never bends there.
-  - **Housing sizes are placeholders** (`pogoHousingWidth`, `pogoHousingEnd`, `pogoMagnetDiameter`, `pogoStandoff`). The fab library has no magnetic pogo connector, so only the 2.54 mm pin pitch comes from a footprint.
+  - **Housings are EDAC MPM/MPF parts**, mated face to face: the male face rests on the female face, 4.6 mm off the pad tile. A sharp joint moves the pads in until the male housing's back clears the pin tile (7.4 mm on the tetrahedron); an obtuse one lifts the female housing on a spacer. Every joint gets one housing before any joint gets a second.
+  - **Default edge length is 70 mm.** At 60 mm the male tails on the centre face come up under the CR2032 cell, and 5-pin housings do not fit the hinges.
 - **Lanes are contoured directly.** Lanes are integer level sets of the `integrate()` corner functions, contoured per triangle; `branched_isolines` is not used. Holes are the points where both functions are integers. The lattice fallback (aligned to the mean field direction) is implemented and tested, but it is not triggered at default params. `stats.fieldMethod` reports which one ran.
 - **A cable runs straight between anchors and bends only where it is locked.** Anchors are pads, holes and pogo ends; every pair on one face and side is joined by a straight run of up to `maxRun` (default `L`). A run that ends at a hole goes through it, so each bend away from a pad or pin is a hole the cable is threaded through. The `sin²(2θ)` field term makes off-lane runs cost more; its default `wField` is 0.5, since a taut cable takes the short way and a strong field adds about 35% wire.
 - **Cables split only at solder joints.** Each new cable starts at a pad already wired and never reuses a hole or pin its net holds, so there is no T-joint in a hole. An LED pad takes at most `ledPadCables` (2: in and out) and a battery holder pad `batteryPadCables` (3). The verifier rejects a cable meeting another away from a pad, or a pad over its limit.

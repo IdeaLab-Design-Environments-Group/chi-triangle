@@ -23,13 +23,12 @@ struct joint {
 
 std::vector<joint> net_joints(const net& net);
 
-// Connector section across one joint. params values hold where they fit: a sharp joint moves the pads in to
-// keep the riser above the pin tile, a flat one raises the standoff to keep the riser foot as far from the edge
-// as the pad.
+// Connector section across one joint. A sharp joint moves the pads in until the male housing clears the pin
+// tile; an obtuse one lifts the female housing on a spacer until the male one sits on its own tile.
 struct joint_geometry {
     double dihedral{};     // inside angle between the two tiles when folded
     double riser_angle{};  // pin tile to male housing face
-    double standoff{};
+    double standoff{};  // pad tile to mating face: MPF height plus any spacer
     double pad_setback{};
     double pin_setback{};
 };
@@ -62,7 +61,8 @@ struct pogo_connector {
     vec2 male_dir{vec2::UnitX()};  // unit, along the pin row
     vec2 female_centre{vec2::Zero()};
     vec2 female_dir{vec2::UnitX()};
-    double length{};
+    double length{};         // male housing
+    double female_length{};
     double standoff{};
     std::vector<int> pairs;  // into pogo_set::pairs, in pin order
 };
@@ -73,6 +73,7 @@ struct pogo_set {
 };
 
 double pogo_housing_length(int pins, const params& p);
+double pogo_female_length(int pins, const params& p);
 
 // Up to params::pogoCandidatesPerJoint housings of params::pogoPins pins per joint, every pin inside a
 // closing interval, spaced by housing length plus params::pogoConnectorGap. A joint closes in the last fold

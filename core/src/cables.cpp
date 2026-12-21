@@ -228,11 +228,14 @@ std::vector<polygon> part_obstacles(const board& b, int face)
 
 std::vector<polygon> housing_footprints(const board& b, int face)
 {
-    const double w = b.params.pogoHousingWidth / 2;
+    const params& p = b.params;
     std::vector<polygon> out;
     for (const pogo_connector& c : b.connectors) {
-        if (c.pin_face == face) out.push_back(box_polygon(c.male_centre, c.male_dir, -c.length / 2, c.length / 2, w));
-        if (c.pad_face == face) out.push_back(box_polygon(c.female_centre, c.female_dir, -c.length / 2, c.length / 2, w));
+        if (c.pin_face == face)
+            out.push_back(box_polygon(c.male_centre, c.male_dir, -c.length / 2, c.length / 2, p.pogoHousingWidth / 2));
+        if (c.pad_face == face)
+            out.push_back(box_polygon(c.female_centre, c.female_dir, -c.female_length / 2, c.female_length / 2,
+                                      p.pogoFemaleWidth / 2));
     }
     return out;
 }
@@ -341,7 +344,8 @@ std::vector<vec2> pin_approach_slots(const face_sides& fs, const board& b, const
             const int q = c.pairs[k];
             const int v = c.pin_face == fs.face ? b.pogo_pin_nodes[q] : b.pogo_pad_nodes[q];
             // every other pin a wire pitch further out: neighbouring slots one pin pitch apart would clash
-            const double reach = p.pogoHousingWidth / 2 + p.hole_diameter() / 2 + p.holeWeb +
+            const double width = c.pin_face == fs.face ? p.pogoHousingWidth : p.pogoFemaleWidth;
+            const double reach = width / 2 + p.hole_diameter() / 2 + p.holeWeb +
                                  static_cast<double>(k % 2) * p.wire_pitch();
             const vec2 s = b.graph.nodes[v].pos + in * reach;
             if (hole_fits(fs, s, p)) out.push_back(s);

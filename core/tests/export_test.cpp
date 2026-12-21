@@ -33,7 +33,7 @@ TEST_F(ExportTest, HasEveryTopLevelKey)
                             "components", "nets", "verification", "stats"})
         EXPECT_TRUE(j().contains(key)) << key;
     EXPECT_EQ(j()["version"], 1);
-    EXPECT_EQ(j()["params"]["L"], 60.0);
+    EXPECT_EQ(j()["params"]["L"], 70.0);
 }
 
 TEST_F(ExportTest, FacesCarryPoseAndHinge)

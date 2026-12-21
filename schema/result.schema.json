@@ -183,7 +183,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "seam", "pins", "male", "female", "length", "width", "magnetDiameter", "standoff", "pairs", "pinNets", "used"],
+        "required": ["id", "seam", "pins", "male", "female", "length", "width", "femaleLength", "femaleWidth", "maleHeight", "femaleHeight", "magnetDiameter", "magnetOffset", "standoff", "pairs", "pinNets", "used"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "integer", "minimum": 0 },
@@ -191,10 +191,15 @@
           "pins": { "type": "integer", "minimum": 2, "maximum": 5 },
           "male": { "$ref": "#/definitions/housing" },
           "female": { "$ref": "#/definitions/housing" },
-          "length": { "type": "number" },
-          "width": { "type": "number" },
+          "length": { "description": "Male (EDAC MPM) flange length, mm", "type": "number" },
+          "width": { "description": "Male flange width, mm", "type": "number" },
+          "femaleLength": { "description": "Female (EDAC MPF) flange length, mm", "type": "number" },
+          "femaleWidth": { "type": "number" },
+          "maleHeight": { "description": "Male seat to mating face, mm", "type": "number" },
+          "femaleHeight": { "description": "Female seat to mating face, mm", "type": "number" },
           "magnetDiameter": { "type": "number" },
-          "standoff": { "description": "Male housing face to pad tile surface, mm", "type": "number" },
+          "magnetOffset": { "description": "Housing centre to each magnet centre, along the pin row, mm", "type": "number" },
+          "standoff": { "description": "Pad tile surface to the mating face: female height plus any spacer, mm", "type": "number" },
           "pairs": { "description": "pogoPairs ids in pin order", "type": "array", "items": { "type": "integer", "minimum": 0 } },
           "pinNets": { "type": "array", "items": { "$ref": "#/definitions/netOrNull" } },
           "used": { "type": "boolean" }

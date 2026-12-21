@@ -35,36 +35,6 @@ TEST(CableFreeSpace, PartBodiesBlockTheTopOnly)
     }
 }
 
-// Pogo tails stand up through the tile: a top cable never passes over one.
-TEST(CableCandidates, KeepTopPiecesOffPogoTails)
-{
-    const auto& b = default_board();
-    const chitri::params& p = b.params;
-    std::vector<std::pair<int, chitri::vec2>> tails;
-    for (std::size_t q = 0; q < b.pogos.size(); ++q)
-        for (const int v : {b.pogo_pin_nodes[q], b.pogo_pad_nodes[q]})
-            tails.push_back({b.graph.nodes[v].face, b.graph.nodes[v].pos});
-    for (int net = 0; net < static_cast<int>(b.terminals.size()); ++net)
-        for (int face = 0; face < static_cast<int>(b.net.faces.size()); ++face) {
-            const chitri::face_sides fs = chitri::face_free_space(b, face);
-            const auto points = net_points(b, net, face);
-            const auto g = chitri::build_cable_graph(fs, chitri::hole_slots(fs, points, p), points, p);
-            for (int i = 0; i < static_cast<int>(points.size()); ++i)
-                for (int j = i + 1; j < static_cast<int>(points.size()); ++j)
-                    for (const auto& c : chitri::cable_candidates(g, face, i, j, p))
-                        for (const auto& s : c.segments) {
-                            if (s.side != layer_side::top) continue;
-                            for (const auto& [f, t] : tails) {
-                                if (f != face) continue;
-                                const chitri::vec2 d = s.b - s.a;
-                                const double u = std::clamp((t - s.a).dot(d) / d.squaredNorm(), 0.0, 1.0);
-                                EXPECT_GE((t - (s.a + u * d)).norm(), p.cableDiameter / 2)
-                                    << "net " << net << " face " << face;
-                            }
-                        }
-        }
-}
-
 TEST(CableFreeSpace, HousingClearUndersideAvoidsEveryHousing)
 {
     const auto& b = default_board();

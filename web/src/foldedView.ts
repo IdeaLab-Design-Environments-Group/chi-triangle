@@ -4,7 +4,7 @@ import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { BACKGROUND, BATTERY, CLOTH, COPPER, GOLD, HINGE, HOUSING, HOUSING_FEMALE, MAGNET, NET_COLOR, TILE } from './colors';
 import { facePoses } from './fold';
 import type { Pose } from './fold';
-import { bodyOutline, bumpOver, cableSizes, easeToward, fanTriangles, hingeArc, insetPolygon, magnetOffset, padOutline, roundCorners, stadium, wireChains } from './geometry';
+import { bodyOutline, bumpOver, cableSizes, easeToward, fanTriangles, hingeArc, insetPolygon, padOutline, roundCorners, stadium, wireChains } from './geometry';
 import { modelGroup, partMatrix, partModel } from './partModels';
 import type { Face, Housing, PogoConnector, RouteResult, Segment, Vec2, Vec3 } from './types';
 
@@ -17,8 +17,6 @@ const HOLDER_HEIGHT = 1.0;   // not in the footprint
 const CR2032_RADIUS = 10;    // 20 x 3.2 mm coin cell
 const CR2032_HEIGHT = 3.2;
 const POGO_RADIUS = 0.35;
-const MALE_HEIGHT = 2.0;
-const FEMALE_HEIGHT = 1.2;
 const MAGNET_PROUD = 0.15;
 const TAIL_PROUD = 1.0;
 const FOLD_EASE = 0.05;
@@ -44,6 +42,14 @@ function tail(pos: Vec2, z0: number, mat: THREE.Material): THREE.Mesh {
   mesh.rotation.x = Math.PI / 2;
   mesh.position.set(pos[0], pos[1], (top + z0) / 2);
   return mesh;
+}
+
+// A flange outline extruded between two heights below the tile.
+function stadiumSlab(h: Housing, size: readonly [number, number], z0: number, z1: number, mat: THREE.Material): THREE.Mesh {
+  const shape = new THREE.Shape(stadium(h.pos, h.dir, size[0], size[1]).map((p) => new THREE.Vector2(p[0], p[1])));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: Math.abs(z1 - z0), bevelEnabled: false });
+  geo.translate(0, 0, Math.min(z0, z1));
+  return new THREE.Mesh(geo, mat);
 }
 
 // Flat-coordinate geometry for one face; its group's matrix carries the fold.
@@ -367,64 +373,52 @@ export class FoldedView {
     }
   }
 
-  // Housing on the given side of its tile: +1 on top of the tile, -1 under the tulle.
   // Housing between heights back and face in a face's frame, magnets flush on its face.
-  private housing(c: PogoConnector, h: Housing, back: number, face: number, mat: THREE.Material, pitch: number): THREE.Group {
+  private housing(c: PogoConnector, h: Housing, size: readonly [number, number], back: number, face: number, mat: THREE.Material): THREE.Group {
     const group = new THREE.Group();
-    const shape = new THREE.Shape(stadium(h.pos, h.dir, c.length, c.width).map((p) => new THREE.Vector2(p[0], p[1])));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: Math.abs(face - back), bevelEnabled: false });
-    geo.translate(0, 0, Math.min(back, face));
-    group.add(new THREE.Mesh(geo, mat));
+    group.add(stadiumSlab(h, size, back, face, mat));
     const out = Math.sign(face - back);
-    const m = magnetOffset(c.length, c.pins, pitch);
     for (const end of [-1, 1]) {
       const disc = new THREE.CylinderGeometry(c.magnetDiameter / 2, c.magnetDiameter / 2, MAGNET_PROUD, 24);
       disc.rotateX(Math.PI / 2);
       const mesh = new THREE.Mesh(disc, this.materials.magnet);
-      mesh.position.set(h.pos[0] + h.dir[0] * m * end, h.pos[1] + h.dir[1] * m * end, face + (out * MAGNET_PROUD) / 2);
+      mesh.position.set(h.pos[0] + h.dir[0] * c.magnetOffset * end, h.pos[1] + h.dir[1] * c.magnetOffset * end, face - (out * MAGNET_PROUD) / 2);
       group.add(mesh);
     }
     return group;
   }
 
-  // Female housing under the closing tile; male housing on a riser on the other tile, parallel
-  // to the female one, its pins pressing straight down. Only populated connectors are built.
+  // EDAC MPF under the closing tile, on a spacer where the joint needs one; EDAC MPM on a riser on the
+  // other tile, mating face on mating face. Only populated connectors are built.
   private addPogos(r: RouteResult): void {
-    const pitch = typeof r.params.pogoPitch === 'number' ? r.params.pogoPitch : 2.54;
     for (const c of r.pogoConnectors) {
       if (!c.used) continue;
       const padFace = r.faces[c.female.face]!;
       const pinFace = r.faces[c.male.face]!;
-      const female = this.housing(c, c.female, 0, -FEMALE_HEIGHT, this.materials.housingFemale, pitch);
-      this.faceGroups[c.female.face]!.add(female);
+      const femaleSize = [c.femaleLength, c.femaleWidth] as const;
+      const maleSize = [c.length, c.width] as const;
+      const seat = -(c.standoff - c.femaleHeight);
+      if (seat < 0) this.faceGroups[c.female.face]!.add(stadiumSlab(c.female, femaleSize, seat, 0, this.materials.riser));
+      this.faceGroups[c.female.face]!.add(this.housing(c, c.female, femaleSize, seat, -c.standoff, this.materials.housingFemale));
 
       // the male side is modelled in the pad tile's frame, then carried rigidly by the pin tile
       const padToPin = poseMatrix(pinFace).invert().multiply(poseMatrix(padFace));
-      const male = this.housing(c, c.female, -c.standoff - MALE_HEIGHT, -c.standoff, this.materials.housing, pitch);
-      c.pairs.forEach((id, k) => {
-        const q = r.pogoPairs[id]!;
-        const length = c.standoff - FEMALE_HEIGHT;
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(POGO_RADIUS, POGO_RADIUS, length, 12), this.materials.gold);
-        pin.rotation.x = Math.PI / 2;
-        pin.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - length / 2);
-        male.add(pin);
-        const net = c.pinNets[k] ?? null;
-        // solder tails: up the riser and through the pin tile, and from the female housing through its tile
-        const depth = Math.max(2 * this.wireRadius, q.riser - MALE_HEIGHT);
-        this.faceGroups[c.male.face]!.add(tail(q.pin.pos, -depth, this.materials.gold));
-        this.faceGroups[c.female.face]!.add(tail(q.pad.pos, 0, this.materials.gold));
-        const pad = new THREE.Mesh(new THREE.CircleGeometry(POGO_RADIUS * 2, 16), net === null ? this.materials.gold : net === 'PWR' ? this.materials.pwr : this.materials.gnd);
-        pad.position.set(q.pad.pos[0], q.pad.pos[1], -FEMALE_HEIGHT - LIFT);
-        pad.rotation.x = Math.PI;
-        female.add(pad);
-      });
+      const male = this.housing(c, c.female, maleSize, -c.standoff - c.maleHeight, -c.standoff, this.materials.housing);
       male.matrixAutoUpdate = false;
       male.matrix.copy(padToPin);
       this.faceGroups[c.male.face]!.add(male);
 
+      // solder tails: up the riser and through the pin tile, and from the female seat through its tile
+      for (const id of c.pairs) {
+        const q = r.pogoPairs[id]!;
+        const depth = Math.max(2 * this.wireRadius, q.riser - c.maleHeight);
+        this.faceGroups[c.male.face]!.add(tail(q.pin.pos, -depth, this.materials.gold));
+        this.faceGroups[c.female.face]!.add(tail(q.pad.pos, seat, this.materials.gold));
+      }
+
       // riser: from the pin tile's underside up to the male housing's back
       const back = stadium(c.female.pos, c.female.dir, c.length, c.width).map((p) =>
-        new THREE.Vector3(p[0], p[1], -c.standoff - MALE_HEIGHT).applyMatrix4(padToPin),
+        new THREE.Vector3(p[0], p[1], -c.standoff - c.maleHeight).applyMatrix4(padToPin),
       );
       const foot = back.map((v) => new THREE.Vector3(v.x, v.y, 0));
       this.faceGroups[c.male.face]!.add(new THREE.Mesh(new ConvexGeometry([...back, ...foot]), this.materials.riser));

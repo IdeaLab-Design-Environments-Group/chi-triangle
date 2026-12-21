@@ -171,12 +171,6 @@ export function stadium(centre: Vec2, dir: Vec2, length: number, width: number, 
   return pts;
 }
 
-// Distance from the housing centre to each magnet, centred in the end beyond the pin row.
-export function magnetOffset(length: number, pins: number, pitch: number): number {
-  const row = (pins - 1) * pitch;
-  return row / 2 + (length - row) / 4;
-}
-
 // A folded point in a face's own frame: flat x, y and height above its top side.
 export function toLocal(face: Face, p: Vec3): Vec3 {
   const r = face.rotation;

@@ -10,7 +10,7 @@ namespace chitri {
 
 struct params {
     // shape
-    double L{60.0};  // tetrahedron edge length, when no mesh is given
+    double L{70.0};  // tetrahedron edge length, when no mesh is given; 70 fits 5-pin EDAC housings on every joint
 
     // routing weights
     double wPogo{20.0};       // mm-equivalent cost per pogo edge
@@ -26,20 +26,24 @@ struct params {
     int maxCableHoles{6};
     int cableNeighbours{4};   // pogo ends each solder point is paired with, nearest first
     double milpTimeLimit{120.0};  // s, per solve
-    double milpGap{0.15};        // relative optimality gap accepted; the bound, not the incumbent, is loose
+    double milpGap{0.05};        // relative optimality gap accepted
 
-    // magnetic pogo connectors; housing sizes are placeholders until a datasheet is chosen
+    // magnetic pogo connectors: EDAC MPM (male) / MPF (female) VB0 series, from the part drawings
     std::array<int, 6> pogoPins{2, 2, 2, 2, 2, 2};  // pins per connector on each joint (seams, then hinges), 2 to 5; later joints take the last
-    double pogoPitch{2.54};                // set from the pin header footprint when the board is built
-    double pogoHousingEnd{4.0};            // pin row end to housing end, holds the magnet
-    double pogoHousingWidth{5.0};
-    double pogoMagnetDiameter{3.0};
+    double pogoPitch{2.50};
+    double pogoHousingEnd{8.2};            // pin row end to flange end: MPM length (pins - 1) * 2.5 + 16.4
+    double pogoHousingWidth{7.9};          // MPM flange
+    double pogoFemaleEnd{7.7};             // MPF length (pins - 1) * 2.5 + 15.4
+    double pogoFemaleWidth{6.9};
+    double pogoMagnetDiameter{4.05};
+    double pogoMagnetOffset{4.25};         // pin row end to magnet centre
+    double pogoMaleHeight{5.2};            // MPM seat to mating face
     double pogoConnectorGap{1.0};          // min space between housings on one seam
     int pogoCandidatesPerJoint{3};         // candidate housings swept along each joint
     double pogoCornerInset{6.0};           // keep housings this far from seam ends
     double pogoMaxAxisAngle{0.261799};     // 15 deg: max closing-motion angle off the pin axis
-    double pogoPadSetback{3.0};            // pad row distance from its seam, on the pad tile
-    double pogoStandoff{2.5};              // male housing face to pad tile surface
+    double pogoPadSetback{3.0};            // min pad row distance from its seam, on the pad tile
+    double pogoStandoff{4.6};              // MPF seat to mating face, where the MPM face rests
 
     // holes and cable runs
     double maxRun{60.0};            // longest straight cable run between two anchors

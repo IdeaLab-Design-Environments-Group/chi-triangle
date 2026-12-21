@@ -117,11 +117,11 @@ TEST_F(BoardTest, PadsUnderTheCellAreReachedFromUnderneath)
     }
 }
 
-TEST(Board, PogoPitchComesFromThePinHeader)
+TEST(Board, KeepsTheGivenPogoPitch)
 {
     chitri::params p;
-    p.pogoPitch = 1.0;
-    EXPECT_NEAR(chitri::build_board(p).params.pogoPitch, 2.54, 1e-12);
+    p.pogoPitch = 2.2;
+    EXPECT_NEAR(chitri::build_board(p).params.pogoPitch, 2.2, 1e-12);
 }
 
 // Pogo connectors are the only links between faces.
