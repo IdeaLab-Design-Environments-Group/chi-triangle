@@ -15,6 +15,8 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+`ctest --test-dir build -LE slow` skips the two full solves (about a minute) and runs in about a second.
+
 CMake fetches Directional v3.0.0 (with its bundled Eigen), libigl v2.6.0, nlohmann/json and GoogleTest. The first configure needs network access.
 
 ```

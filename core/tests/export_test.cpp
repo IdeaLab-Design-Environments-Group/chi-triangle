@@ -6,6 +6,7 @@
 #include <string>
 
 #include "chitri/export.hpp"
+#include "solutions.hpp"
 
 namespace {
 
@@ -13,26 +14,17 @@ class ExportTest : public ::testing::Test {
 protected:
     static void SetUpTestSuite()
     {
-        // cheap pogo pulls some cables under the tiles, so holes and connectors show up too
-        chitri::params p;
-        p.wPogo = 0.1;
-        s_ = new chitri::solution{chitri::solve(p)};
-        j_ = new nlohmann::json(chitri::result_json(*s_, p));
+        j_ = new nlohmann::json(chitri::result_json(s(), chitri::params{}));
     }
-    static void TearDownTestSuite()
-    {
-        delete j_;
-        delete s_;
-    }
-    static const chitri::solution& s() { return *s_; }
+    static void TearDownTestSuite() { delete j_; }
+    // faces link only through pogo connectors, so the default solve has holes and connectors to export
+    static const chitri::solution& s() { return chitri::testing::default_solution(); }
     static const nlohmann::json& j() { return *j_; }
 
 private:
-    static chitri::solution* s_;
     static nlohmann::json* j_;
 };
 
-chitri::solution* ExportTest::s_ = nullptr;
 nlohmann::json* ExportTest::j_ = nullptr;
 
 TEST_F(ExportTest, HasEveryTopLevelKey)

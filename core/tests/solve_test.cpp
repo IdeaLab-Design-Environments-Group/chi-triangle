@@ -5,6 +5,7 @@
 
 #include "chitri/select.hpp"
 #include "chitri/solve.hpp"
+#include "solutions.hpp"
 
 namespace {
 
@@ -39,22 +40,8 @@ void expect_pogo_only(const chitri::solution& s)
                 EXPECT_EQ(g.nodes[g.edges[i].a].face, g.nodes[g.edges[i].b].face) << r.net << " edge " << i;
 }
 
-// One solve at the defaults, shared: solving is the slow part of the suite.
-const chitri::solution& default_solution()
-{
-    static const chitri::solution s = chitri::solve(chitri::params{});
-    return s;
-}
-
-const chitri::solution& five_pin_solution()
-{
-    static const chitri::solution s = [] {
-        chitri::params p;
-        p.pogoPins = {5, 5, 5, 5, 5, 5};
-        return chitri::solve(p);
-    }();
-    return s;
-}
+using chitri::testing::default_solution;
+using chitri::testing::five_pin_solution;
 
 // Three joints link four faces, and one housing per joint can carry both nets.
 TEST(Solve, DefaultParamsVerify)

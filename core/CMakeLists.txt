@@ -114,13 +114,18 @@ if(CHITRI_BUILD_TESTS)
   target_link_libraries(chitri_tests PRIVATE chitri GTest::gtest_main)
   target_compile_definitions(chitri_tests PRIVATE CHITRI_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 
-  # one process: tests share the board and the solve they build
+  # full solves, about a minute; skip with ctest -LE slow
+  add_executable(chitri_slow_tests tests/solve_test.cpp tests/export_test.cpp tests/solutions.cpp)
+  target_link_libraries(chitri_slow_tests PRIVATE chitri GTest::gtest_main)
+
   enable_testing()
   add_test(NAME chitri_tests COMMAND chitri_tests)
+  add_test(NAME chitri_slow_tests COMMAND chitri_slow_tests)
+  set_tests_properties(chitri_slow_tests PROPERTIES LABELS slow)
 endif()
 
 # pogo and board construction
 target_sources(chitri PRIVATE src/pogo.cpp src/board.cpp src/solve.cpp src/export.cpp src/footprint.cpp)
 if(CHITRI_BUILD_TESTS)
-  target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/board_test.cpp tests/solve_test.cpp tests/export_test.cpp)
+  target_sources(chitri_tests PRIVATE tests/pogo_test.cpp tests/board_test.cpp)
 endif()
