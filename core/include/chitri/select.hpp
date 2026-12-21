@@ -38,6 +38,9 @@ std::vector<net_route> apply_selection(board& b, const selection& s);
 // passing within a cable radius of a pin or pad they do not end at.
 std::vector<std::string> pogo_threading_errors(const board& b, const std::vector<net_route>& routes);
 
+// A pad or leg is soldered, not drilled: holes a cable passes through that cut into one.
+std::vector<std::string> pad_hole_errors(const board& b, const std::vector<net_route>& routes);
+
 }  // namespace chitri
 
 #endif  // CHITRI_SELECT_HPP

@@ -34,9 +34,11 @@ solution solve(const params& p, net n)
     s.routes.iterations = 1;
     s.check = verify(s.b.graph, s.b.terminals, s.routes.nets, pogo_close_tol, s.b.params);
     if (!s.routes.converged) s.check.messages.push_back("cable selection found no solution");
-    const std::vector<std::string> threaded = pogo_threading_errors(s.b, s.routes.nets);
-    s.check.messages.insert(s.check.messages.end(), threaded.begin(), threaded.end());
-    s.check.ok = s.check.ok && s.routes.converged && threaded.empty();
+    std::vector<std::string> placement = pogo_threading_errors(s.b, s.routes.nets);
+    const std::vector<std::string> on_pads = pad_hole_errors(s.b, s.routes.nets);
+    placement.insert(placement.end(), on_pads.begin(), on_pads.end());
+    s.check.messages.insert(s.check.messages.end(), placement.begin(), placement.end());
+    s.check.ok = s.check.ok && s.routes.converged && placement.empty();
     return s;
 }
 

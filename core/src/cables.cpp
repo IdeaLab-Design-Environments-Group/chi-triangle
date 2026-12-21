@@ -20,8 +20,9 @@ constexpr double coin_cell_radius = 10.0;  // CR2032: 20 mm across
 constexpr int cell_sides = 32;
 constexpr double same_point = 1e-6;
 constexpr double pass_step = 0.25;  // mm between tried pass-through positions
-constexpr int pass_shifts = 2;
-constexpr int pad_ring_slots = 8;    // hole slots tried around each top pad       // pass-through positions tried per piece end
+constexpr int pass_shifts = 2;  // pass-through positions tried per piece end
+constexpr double ring_reach = 3.0;  // mm a pad ring slot may move out to clear its pad
+constexpr int pad_ring_slots = 8;  // hole slots tried around each top pad
 
 polygon box_polygon(const vec2& centre, const vec2& axis, double lo_x, double hi_x, double half_y)
 {
@@ -48,9 +49,17 @@ const region& side_region(const face_sides& fs, layer_side s) { return s == laye
 
 layer_side other(layer_side s) { return s == layer_side::top ? layer_side::bottom : layer_side::top; }
 
+bool clear_of(const std::vector<polygon>& pads, const vec2& q, double clearance)
+{
+    return std::none_of(pads.begin(), pads.end(), [&](const polygon& pad) {
+        return contains(region{{pad}, {}}, q) || edge_distance(pad, q) < clearance;
+    });
+}
+
 bool hole_fits(const face_sides& fs, const vec2& q, const params& p)
 {
-    return contains(fs.top, q) && contains(fs.bottom, q) && edge_distance(fs.tile, q) >= p.holeEdgeClearance;
+    return contains(fs.top, q) && contains(fs.bottom, q) && edge_distance(fs.tile, q) >= p.holeEdgeClearance &&
+           clear_of(fs.pads, q, p.hole_diameter() / 2 + p.holeWeb);
 }
 
 bool piece_ok(const face_sides& fs, layer_side s, const vec2& a, const vec2& b)
@@ -217,6 +226,33 @@ std::vector<polygon> part_obstacles(const board& b, int face)
     return out;
 }
 
+std::vector<polygon> pad_outlines(const board& b, int face)
+{
+    std::vector<polygon> out;
+    for (const part& pt : b.parts) {
+        if (pt.face != face) continue;
+        for (const part_pad& pad : pt.pads) {
+            if (!pad.round) {
+                out.push_back(box_polygon(pad.pos, pt.axis, -pad.size.x() / 2, pad.size.x() / 2, pad.size.y() / 2));
+                continue;
+            }
+            polygon disc;
+            const double r = pad.size.x() / 2 / std::cos(M_PI / cell_sides);
+            for (int i = 0; i < cell_sides; ++i) {
+                const double a = 2 * M_PI * i / cell_sides;
+                disc.push_back(pad.pos + r * vec2(std::cos(a), std::sin(a)));
+            }
+            out.push_back(disc);
+        }
+    }
+    return out;
+}
+
+bool clear_of_pads(const board& b, int face, const vec2& q, double clearance)
+{
+    return clear_of(pad_outlines(b, face), q, clearance);
+}
+
 face_sides face_free_space(const board& b, int face)
 {
     face_sides fs;
@@ -228,6 +264,7 @@ face_sides face_free_space(const board& b, int face)
     fs.bottom = free_region(fs.tile, {}, m);
     fs.top_tri = triangulate(fs.top);
     fs.top_corners = free_corners(fs.top);
+    fs.pads = pad_outlines(b, face);
     return fs;
 }
 
@@ -257,9 +294,12 @@ std::vector<vec2> hole_slots(const face_sides& fs, const std::vector<solder_poin
     for (const solder_point& sp : points) {
         if (sp.side != layer_side::top) continue;
         for (int k = 0; k < pad_ring_slots; ++k) {
-            const double a = 2 * M_PI * k / pad_ring_slots;
-            const vec2 q = sp.pos + ring * vec2(std::cos(a), std::sin(a));
-            if (!hole_fits(fs, q, p)) continue;
+            const vec2 dir(std::cos(2 * M_PI * k / pad_ring_slots), std::sin(2 * M_PI * k / pad_ring_slots));
+            // pushed out until it clears the pad itself
+            double d = ring;
+            while (d <= ring + ring_reach && !hole_fits(fs, sp.pos + d * dir, p)) d += pass_step;
+            const vec2 q = sp.pos + d * dir;
+            if (d > ring + ring_reach) continue;
             if (std::any_of(slots.begin(), slots.end(), [&](const vec2& s) { return (s - q).norm() < p.hole_diameter() + p.holeWeb; }))
                 continue;
             slots.push_back(q);

@@ -22,7 +22,7 @@ struct params {
     // homotopy router
     int homotopyK{5};         // corridors per solder pair when seeding hole slots
     int holeSlots{3};         // hole slots along each corner's bisector
-    int cableCandidates{3};   // candidate cables per solder pair
+    int cableCandidates{5};   // candidate cables per solder pair
     int maxCableHoles{6};
     int cableNeighbours{4};   // pogo ends each solder point is paired with, nearest first
     double milpTimeLimit{60.0};  // s, per solve

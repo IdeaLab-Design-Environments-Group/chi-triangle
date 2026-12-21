@@ -357,6 +357,22 @@ std::vector<std::string> pogo_threading_errors(const board& b, const std::vector
     return out;
 }
 
+std::vector<std::string> pad_hole_errors(const board& b, const std::vector<net_route>& routes)
+{
+    const routing_graph& g = b.graph;
+    const double clearance = b.params.hole_diameter() / 2 + b.params.holeWeb;
+    std::vector<std::string> out;
+    for (const net_route& route : routes)
+        for (const int e : route.edges) {
+            const edge& ed = g.edges[e];
+            const node& a = g.nodes[ed.a];
+            if (ed.kind != edge_kind::through || a.kind != node_kind::hole) continue;
+            if (!clear_of_pads(b, a.face, a.pos, clearance))
+                out.push_back(route.net + ": hole " + std::to_string(a.source_id) + " on a pad");
+        }
+    return out;
+}
+
 std::vector<net_route> apply_selection(board& b, const selection& s)
 {
     const routing_graph old = std::move(b.graph);

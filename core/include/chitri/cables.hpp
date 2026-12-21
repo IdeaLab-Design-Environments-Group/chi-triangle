@@ -17,6 +17,7 @@ struct face_sides {
     region bottom;  // tile only; candidate housings are handled as conflicts
     triangulation top_tri;
     std::vector<corner> top_corners;
+    std::vector<polygon> pads;  // part pads and legs: soldered, never drilled
 };
 
 // Margin a cable's centre keeps off tile edges and part bodies.
@@ -24,6 +25,12 @@ double cable_margin(const params& p);
 
 // Part bodies on a face as polygons, in face coordinates.
 std::vector<polygon> part_obstacles(const board& b, int face);
+
+// Part pad outlines on a face, in face coordinates.
+std::vector<polygon> pad_outlines(const board& b, int face);
+
+// Whether q lies outside every pad on the face by at least clearance.
+bool clear_of_pads(const board& b, int face, const vec2& q, double clearance);
 
 face_sides face_free_space(const board& b, int face);
 

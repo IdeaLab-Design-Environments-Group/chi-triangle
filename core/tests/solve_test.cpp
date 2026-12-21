@@ -61,6 +61,12 @@ TEST(Solve, NoCableThreadsThroughAPogoHousing)
     EXPECT_EQ(chitri::pogo_threading_errors(s.b, s.routes.nets), std::vector<std::string>{});
 }
 
+TEST(Solve, NoHoleThroughAPad)
+{
+    const auto& s = default_solution();
+    EXPECT_EQ(chitri::pad_hole_errors(s.b, s.routes.nets), std::vector<std::string>{});
+}
+
 TEST(Solve, FivePinConnectorsVerify)
 {
     chitri::params p;

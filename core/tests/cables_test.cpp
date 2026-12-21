@@ -79,4 +79,31 @@ TEST(CableCandidates, CheapestComesFirst)
     for (std::size_t i = 1; i < cands.size(); ++i) EXPECT_LE(cost(cands[i - 1]), cost(cands[i]) + 1e-9);
 }
 
+// A leg or pad is soldered, so no hole may be drilled through it.
+TEST(CableFreeSpace, HoleSlotsStayOffPads)
+{
+    const auto& b = default_board();
+    const chitri::params& p = b.params;
+    for (const auto& f : b.net.faces) {
+        const chitri::face_sides fs = chitri::face_free_space(b, f.id);
+        std::vector<chitri::solder_point> points = net_points(b, 0, f.id);
+        const auto gnd = net_points(b, 1, f.id);
+        points.insert(points.end(), gnd.begin(), gnd.end());
+        for (const chitri::vec2& q : chitri::hole_slots(fs, points, p))
+            EXPECT_TRUE(chitri::clear_of_pads(b, f.id, q, p.hole_diameter() / 2 + p.holeWeb))
+                << "face " << f.id << " slot " << q.transpose();
+    }
+}
+
+TEST(CableFreeSpace, PointOnAPadIsNotClear)
+{
+    const auto& b = default_board();
+    for (const chitri::part& pt : b.parts)
+        for (const chitri::part_pad& pad : pt.pads) {
+            EXPECT_FALSE(chitri::clear_of_pads(b, pt.face, pad.pos, 0.0)) << pt.id;
+            const double reach = pad.size.x() / 2;
+            EXPECT_FALSE(chitri::clear_of_pads(b, pt.face, pad.pos + pt.axis * (reach + 0.4), 0.5)) << pt.id;
+        }
+}
+
 }  // namespace
