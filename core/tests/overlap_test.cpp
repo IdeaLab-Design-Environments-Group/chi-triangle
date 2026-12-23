@@ -40,19 +40,25 @@ TEST(SameStrip, ParallelRunShorterThanOneWidthIsFree)
     EXPECT_TRUE(chitri::same_strip({0, 0}, {10, 0}, {3, 0.5}, {6, 0.5}, cable));
 }
 
-TEST(SegmentsCross, CrossingInsideBoth)
+TEST(CablesClash, CrossingCables)
 {
-    EXPECT_TRUE(chitri::segments_cross({0, 0}, {10, 0}, {5, -5}, {5, 5}));
+    EXPECT_TRUE(chitri::cables_clash({0, 0}, {10, 0}, {5, -5}, {5, 5}, cable));
 }
 
-TEST(SegmentsCross, SharedEndIsNoCrossing)
+TEST(CablesClash, CloserThanOneCable)
 {
-    EXPECT_FALSE(chitri::segments_cross({0, 0}, {10, 0}, {10, 0}, {10, 5}));
+    EXPECT_TRUE(chitri::cables_clash({0, 0}, {10, 0}, {5, 1.4}, {5, 9}, cable));
+    EXPECT_FALSE(chitri::cables_clash({0, 0}, {10, 0}, {5, 1.6}, {5, 9}, cable));
 }
 
-TEST(SegmentsCross, DisjointSegments)
+TEST(CablesClash, MeetingAtOnePadIsFree)
 {
-    EXPECT_FALSE(chitri::segments_cross({0, 0}, {10, 0}, {0, 1}, {10, 1}));
+    EXPECT_FALSE(chitri::cables_clash({0, 0}, {10, 0}, {10, 0}, {10, 5}, cable));
+}
+
+TEST(CablesClash, LeavingOnePadSideBySide)
+{
+    EXPECT_TRUE(chitri::cables_clash({0, 0}, {10, 0}, {0, 0}, {10, 0.5}, cable));
 }
 
 }  // namespace

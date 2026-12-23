@@ -18,7 +18,6 @@ void each_field(Json& j, Params& p, Visit visit)
     visit(j, "wConnector", p.wConnector);
     visit(j, "wHole", p.wHole);
     visit(j, "wLen", p.wLen);
-    visit(j, "wCross", p.wCross);
     visit(j, "homotopyK", p.homotopyK);
     visit(j, "holeSlots", p.holeSlots);
     visit(j, "cableCandidates", p.cableCandidates);

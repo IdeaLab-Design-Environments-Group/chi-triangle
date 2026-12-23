@@ -25,9 +25,9 @@ struct selection {
 // Per face and net, candidate cables between each solder point and its params::cableNeighbours
 // nearest; then binaries for cables, housings and pin contacts, a single-commodity flow per net from its
 // first terminal through cables and closed pogo contacts, pad and pin cable limits, and conflicts:
-// two nets' cables sharing a strip or holes too close, any two cables sharing a hole, and a cable
-// crossing a housing it does not end at. Cost wLen per mm, wHole per hole, wCross per crossing of two
-// nets on one side, wConnector per housing, wPogo per contact.
+// two cables touching on one side or with holes too close, and a cable crossing a housing it does not
+// end at. Housings in use make a tree over the faces. Cost wLen per mm, wHole per hole, wConnector per
+// housing, wPogo per contact.
 selection select_cables(const board& b, const params& p);
 
 // Rebuilds b's graph from the chosen cables (pads, pogo ends, holes with through edges, one edge per

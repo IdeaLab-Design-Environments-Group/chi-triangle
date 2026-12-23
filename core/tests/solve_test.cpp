@@ -43,13 +43,18 @@ void expect_pogo_only(const chitri::solution& s)
 using chitri::testing::default_solution;
 using chitri::testing::five_pin_solution;
 
-// At least three joints link four faces, and one housing per joint can carry both nets.
 TEST(Solve, DefaultParamsVerify)
 {
     const auto& s = default_solution();
     expect_verified(s);
     expect_pogo_only(s);
-    EXPECT_GE(chitri::connectors_used(s).size(), 3u);
+}
+
+// Each face but one takes both nets from one parent face.
+TEST(Solve, ConnectorsFormATreeOverTheFaces)
+{
+    for (const auto* s : {&default_solution(), &five_pin_solution()})
+        EXPECT_EQ(chitri::connectors_used(*s).size(), s->b.net.faces.size() - 1);
 }
 
 TEST(Solve, OneHousingPerJoint)

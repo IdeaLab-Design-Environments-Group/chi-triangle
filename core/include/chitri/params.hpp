@@ -17,12 +17,11 @@ struct params {
     double wConnector{40.0};  // mm-equivalent cost per connector housing put to use
     double wHole{8.0};        // mm-equivalent cost per hole a cable goes through
     double wLen{1.0};         // cost per mm of cable
-    double wCross{5.0};       // mm-equivalent cost per crossing of two nets' cables on one side
 
     // homotopy router
     int homotopyK{5};         // corridors per solder pair when seeding hole slots
     int holeSlots{3};         // hole slots along each corner's bisector
-    int cableCandidates{3};   // candidate cables per solder pair, per graph
+    int cableCandidates{6};   // candidate cables per solder pair, per graph
     int maxCableHoles{6};
     int cableNeighbours{4};   // pogo ends each solder point is paired with, nearest first
     double milpTimeLimit{120.0};  // s, per solve

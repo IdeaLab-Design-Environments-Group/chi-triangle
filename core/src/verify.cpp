@@ -11,9 +11,6 @@ namespace chitri {
 
 namespace {
 
-// Pin pitches next to a pogo pin where two nets' cables may run close: they converge on neighbouring pins.
-constexpr double pin_fan_pitches = 1.0;
-
 class disjoint_sets {
 public:
     explicit disjoint_sets(int n) : parent_(n) { std::iota(parent_.begin(), parent_.end(), 0); }
@@ -101,48 +98,58 @@ int check_cables(const routing_graph& g, const std::vector<terminal_set>& termin
     return problems;
 }
 
-bool on_face(const edge& e) { return e.kind == edge_kind::run || e.kind == edge_kind::pad; }
-
-// A face cable with the stretch next to a pogo pin left off.
-std::pair<vec2, vec2> off_pins(const node& a, const node& b, double pitch)
+// Connectors in use link faces as a tree: a face takes every net from one parent.
+int check_connector_tree(const routing_graph& g, const std::vector<net_route>& routes, std::vector<std::string>& messages)
 {
-    const vec2 d = b.pos - a.pos;
-    const double len = d.norm();
-    const double free = pin_fan_pitches * pitch;
-    const double ta = a.kind == node_kind::pogo_end ? free / len : 0.0;
-    const double tb = b.kind == node_kind::pogo_end ? free / len : 0.0;
-    if (len <= 0 || ta + tb >= 1) return {a.pos, a.pos};
-    return {a.pos + ta * d, b.pos - tb * d};
+    std::set<std::pair<int, std::pair<int, int>>> links;  // connector, then its two faces
+    int faces = 0;
+    for (const net_route& r : routes)
+        for (const int i : r.edges) {
+            if (i < 0 || i >= static_cast<int>(g.edges.size()) || g.edges[i].kind != edge_kind::pogo) continue;
+            const auto [a, b] = std::minmax(g.nodes[g.edges[i].a].face, g.nodes[g.edges[i].b].face);
+            if (a == b) continue;
+            links.insert({g.edges[i].group, {a, b}});
+            faces = std::max(faces, b + 1);
+        }
+    disjoint_sets sets(faces);
+    int problems = 0;
+    for (const auto& [connector, ends] : links) {
+        if (sets.find(ends.first) == sets.find(ends.second)) {
+            messages.push_back("connector " + std::to_string(connector) + " closes a loop between faces " +
+                               std::to_string(ends.first) + " and " + std::to_string(ends.second));
+            ++problems;
+        }
+        sets.unite(ends.first, ends.second);
+    }
+    return problems;
 }
 
-// Two nets' cables may cross but not lie along one another on a face.
-int check_room(const routing_graph& g, const std::vector<net_route>& routes, double cable, double pitch,
-               std::vector<std::string>& messages)
+bool on_face(const edge& e) { return e.kind == edge_kind::run || e.kind == edge_kind::pad; }
+
+// Cables on one side of a face neither cross nor touch, whatever their nets.
+int check_room(const routing_graph& g, const std::vector<net_route>& routes, double cable, std::vector<std::string>& messages)
 {
+    struct run {
+        const net_route* route;
+        int edge;
+    };
+    std::vector<run> runs;
+    for (const net_route& r : routes)
+        for (const int i : r.edges)
+            if (i >= 0 && i < static_cast<int>(g.edges.size()) && on_face(g.edges[i]) &&
+                g.nodes[g.edges[i].a].pos != g.nodes[g.edges[i].b].pos)
+                runs.push_back({&r, i});
     int problems = 0;
-    const auto valid = [&](int i) { return i >= 0 && i < static_cast<int>(g.edges.size()); };
-    for (std::size_t x = 0; x < routes.size(); ++x)
-        for (std::size_t y = x + 1; y < routes.size(); ++y)
-            for (const int i : routes[x].edges)
-                for (const int j : routes[y].edges) {
-                    if (!valid(i) || !valid(j)) continue;
-                    const edge& e = g.edges[i];
-                    const edge& f = g.edges[j];
-                    const node& ea = g.nodes[e.a];
-                    const node& eb = g.nodes[e.b];
-                    const node& fa = g.nodes[f.a];
-                    const node& fb = g.nodes[f.b];
-                    bool clash = false;
-                    if (on_face(e) && on_face(f) && ea.face == fa.face && e.side == f.side) {
-                        const auto [e0, e1] = off_pins(ea, eb, pitch);
-                        const auto [f0, f1] = off_pins(fa, fb, pitch);
-                        clash = (e1 - e0).norm() > 0 && (f1 - f0).norm() > 0 && same_strip(e0, e1, f0, f1, cable);
-                    }
-                    if (!clash) continue;
-                    messages.push_back(routes[x].net + " edge " + std::to_string(i) + " and " + routes[y].net +
-                                       " edge " + std::to_string(j) + " lie in the same place");
-                    ++problems;
-                }
+    for (std::size_t x = 0; x < runs.size(); ++x)
+        for (std::size_t y = x + 1; y < runs.size(); ++y) {
+            const edge& e = g.edges[runs[x].edge];
+            const edge& f = g.edges[runs[y].edge];
+            if (e.side != f.side || g.nodes[e.a].face != g.nodes[f.a].face) continue;
+            if (!cables_clash(g.nodes[e.a].pos, g.nodes[e.b].pos, g.nodes[f.a].pos, g.nodes[f.b].pos, cable)) continue;
+            messages.push_back(runs[x].route->net + " edge " + std::to_string(runs[x].edge) + " and " +
+                               runs[y].route->net + " edge " + std::to_string(runs[y].edge) + " lie in the same place");
+            ++problems;
+        }
     return problems;
 }
 
@@ -227,7 +234,8 @@ verification verify(const routing_graph& g, const std::vector<terminal_set>& ter
             }
 
     const int cable_problems = check_cables(g, terminals, routes, p, out.messages) +
-                               check_room(g, routes, p.cableDiameter, p.pogoPitch, out.messages);
+                               check_room(g, routes, p.cableDiameter, out.messages) +
+                               check_connector_tree(g, routes, out.messages);
     out.ok = out.shorts.empty() && cable_problems == 0;
     for (const net_check& c : out.nets) out.ok = out.ok && c.connected;
     return out;

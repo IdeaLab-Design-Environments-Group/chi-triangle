@@ -43,21 +43,12 @@ bool holes_clash(const cable_candidate& x, const cable_candidate& y, double min_
     return false;
 }
 
-bool strips_clash(const cable_candidate& x, const cable_candidate& y, double cable)
+bool runs_clash(const cable_candidate& x, const cable_candidate& y, double cable)
 {
     for (const cable_segment& s : x.segments)
         for (const cable_segment& t : y.segments)
-            if (s.side == t.side && same_strip(s.a, s.b, t.a, t.b, cable)) return true;
+            if (s.side == t.side && cables_clash(s.a, s.b, t.a, t.b, cable)) return true;
     return false;
-}
-
-int crossings(const cable_candidate& x, const cable_candidate& y)
-{
-    int n = 0;
-    for (const cable_segment& s : x.segments)
-        for (const cable_segment& t : y.segments)
-            if (s.side == t.side && segments_cross(s.a, s.b, t.a, t.b)) ++n;
-    return n;
 }
 
 // Whether a cable clashes with housing c on its face: an underside piece passing within a cable radius of
@@ -212,6 +203,11 @@ selection select_cables(const board& b, const params& p)
     std::map<int, std::vector<std::pair<int, double>>> per_joint;
     for (std::size_t c = 0; c < b.connectors.size(); ++c) per_joint[b.connectors[c].seam].push_back({y[c], 1});
     for (const auto& [joint, row] : per_joint) m.add_row(row, -1e30, 1);  // one housing per joint
+    // every face has pads of every net, so connected nets on faces - 1 connectors make one shared tree
+    std::vector<std::pair<int, double>> links;
+    for (const int v : y) links.push_back({v, 1});
+    const double tree_links = static_cast<double>(b.net.faces.size()) - 1;
+    m.add_row(links, tree_links, tree_links);
     std::vector<std::vector<int>> z(b.pogos.size(), std::vector<int>(nets));
     for (std::size_t q = 0; q < b.pogos.size(); ++q) {
         std::vector<std::pair<int, double>> row;
@@ -274,21 +270,16 @@ selection select_cables(const board& b, const params& p)
         m.add_row(tree, cap, cap);
     }
 
-    // pairwise rules: clashes forbid a pair, crossings price it
     const double hole_gap = p.hole_diameter() + p.holeWeb;
     std::vector<std::pair<int, int>> clashes;           // candidate pairs never chosen together
     std::vector<std::pair<int, int>> housing_clashes;   // (candidate, connector)
-    std::map<std::pair<int, int>, int> crossing_count;  // two nets' candidates crossing on one side
     for (std::size_t i = 0; i < cands.size(); ++i) {
         const cable_candidate& ci = cands[i].cable;
         for (std::size_t j = i + 1; j < cands.size(); ++j) {
             const cable_candidate& cj = cands[j].cable;
             if (ci.face != cj.face) continue;
-            const bool same_net = cands[i].net == cands[j].net;
-            if (holes_clash(ci, cj, hole_gap) || (!same_net && strips_clash(ci, cj, p.cableDiameter)))
+            if (holes_clash(ci, cj, hole_gap) || runs_clash(ci, cj, p.cableDiameter))
                 clashes.push_back({static_cast<int>(i), static_cast<int>(j)});
-            else if (!same_net)
-                if (const int k = crossings(ci, cj); k > 0) crossing_count[{static_cast<int>(i), static_cast<int>(j)}] = k;
         }
         for (std::size_t c = 0; c < b.connectors.size(); ++c) {
             const pogo_connector& con = b.connectors[c];
@@ -308,12 +299,6 @@ selection select_cables(const board& b, const params& p)
         m.add_row(std::move(row), -1e30, 1);
     }
     for (const auto& [i, c] : housing_clashes) m.add_row({{x[i], 1}, {y[c], 1}}, -1e30, 1);
-
-    // w is 1 when both crossing candidates are chosen
-    for (const auto& [ij, k] : crossing_count) {
-        const int w = m.add_var(p.wCross * k, 0, 1, false);
-        m.add_row({{x[ij.first], 1}, {x[ij.second], 1}, {w, -1}}, -1e30, 1);
-    }
 
     selection s;
     s.candidates = static_cast<int>(cands.size());

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <vector>
 
 #include "chitri/verify.hpp"
@@ -95,6 +97,46 @@ TEST(Verify, ClosePogoConducts)
     EXPECT_TRUE(v.ok);
     ASSERT_EQ(v.nets.size(), 1u);
     EXPECT_TRUE(v.nets[0].connected);
+}
+
+// Three tiles in a ring, PWR and GND on each: every tile has one parent, whichever net uses the link.
+chitri::verification ring(const std::vector<int>& pwr, const std::vector<int>& gnd)
+{
+    chitri::routing_graph g;
+    std::vector<chitri::terminal_set> terms{{"PWR", {}}, {"GND", {}}};
+    for (int net = 0; net < 2; ++net)
+        for (int f = 0; f < 3; ++f) {
+            chitri::node n;
+            n.kind = chitri::node_kind::pogo_end;
+            n.face = f;
+            n.resource = g.resource_count++;
+            terms[net].nodes.push_back(static_cast<int>(g.nodes.size()));
+            g.nodes.push_back(n);
+        }
+    std::vector<chitri::net_route> routes{{"PWR", {}}, {"GND", {}}};
+    for (int net = 0; net < 2; ++net)
+        for (const int link : net == 0 ? pwr : gnd) {
+            chitri::edge e{3 * net + link, 3 * net + (link + 1) % 3, chitri::edge_kind::pogo, chitri::layer_side::none, 0};
+            e.group = link;
+            routes[net].edges.push_back(static_cast<int>(g.edges.size()));
+            g.edges.push_back(e);
+        }
+    return chitri::verify(g, terms, routes, close_tol);
+}
+
+TEST(Verify, NetsSharingTheirConnectorsAreOk)
+{
+    const auto v = ring({0, 1}, {0, 1});
+    EXPECT_TRUE(v.ok) << (v.messages.empty() ? "" : v.messages.front());
+}
+
+TEST(Verify, ConnectorsInALoopAreRejected)
+{
+    const auto v = ring({0, 1}, {1, 2});
+    EXPECT_FALSE(v.ok);
+    for (const auto& n : v.nets) EXPECT_TRUE(n.connected) << n.net;
+    ASSERT_FALSE(v.messages.empty());
+    EXPECT_NE(v.messages.back().find("loop"), std::string::npos) << v.messages.back();
 }
 
 TEST(Verify, NoNetsIsOk)
@@ -228,39 +270,49 @@ TEST(Verify, CableBendingAtAPogoPinMustCrossOnIt)
     EXPECT_TRUE(crossed.ok) << (crossed.messages.empty() ? "" : crossed.messages[0]);
 }
 
-// Two nets reaching neighbouring pins of one housing from opposite sides pass each other at the
-// pins. Allowed there, as the router allows it; the same cables ending at plain holes clash.
-TEST(Verify, CablesMayPassAtNeighbouringPogoPins)
+// Cables a and b on one side of a face, each its own net or both of one net.
+bool side_by_side_ok(const std::array<chitri::vec2, 2>& a, const std::array<chitri::vec2, 2>& b,
+                     chitri::node_kind end = chitri::node_kind::hole)
 {
-    const chitri::params p;
-    const auto build = [&](chitri::node_kind end) {
-        fx::problem pr;
-        auto& g = pr.g;
-        const auto at = [&](double x, double y, chitri::node_kind kind) {
-            const int v = fx::add_node(g);
-            g.nodes[v].pos = {x, y};
-            g.nodes[v].kind = kind;
-            g.nodes[v].side = chitri::layer_side::bottom;
-            return v;
-        };
-        // from a real solve: pins 2.54 apart, cables arriving from opposite sides
-        const int pin_a = at(41.88, 25.38, end);
-        const int pin_b = at(43.15, 23.18, end);
-        const int far_a = at(46.02, 12.39, chitri::node_kind::hole);
-        const int far_b = at(39.47, 29.88, chitri::node_kind::hole);
-        const int run_a = fx::add_edge(g, far_a, pin_a, chitri::edge_kind::run, 13.6);
-        const int run_b = fx::add_edge(g, far_b, pin_b, chitri::edge_kind::run, 7.6);
-        for (auto& e : g.edges) e.side = chitri::layer_side::bottom;
-        pr.terminals = {{"PWR", {}}, {"GND", {}}};
-        return std::pair{pr, std::vector<std::vector<int>>{{run_a}, {run_b}}};
+    fx::problem pr;
+    auto& g = pr.g;
+    std::vector<int> ids;
+    for (const auto& pos : {a[0], a[1], b[0], b[1]}) {
+        ids.push_back(fx::add_node(g));
+        g.nodes.back().pos = pos;
+        g.nodes.back().kind = end;
+        g.nodes.back().side = chitri::layer_side::top;
+    }
+    const int ea = fx::add_edge(g, ids[0], ids[1], chitri::edge_kind::run, 1);
+    const int eb = fx::add_edge(g, ids[2], ids[3], chitri::edge_kind::run, 1);
+    for (auto& e : g.edges) e.side = chitri::layer_side::top;
+    pr.terminals = {{"PWR", {ids[0], ids[1]}}, {"GND", {ids[2], ids[3]}}};
+    const auto two = chitri::verify(g, pr.terminals, {{"PWR", {ea}}, {"GND", {eb}}}, close_tol);
+    const auto one = chitri::verify(g, {{"PWR", ids}}, {{"PWR", {ea, eb}}}, close_tol);
+    const auto clear = [](const chitri::verification& v) {
+        return std::none_of(v.messages.begin(), v.messages.end(),
+                            [](const std::string& m) { return m.find("same place") != std::string::npos; });
     };
-    const auto [pins, pin_routes] = build(chitri::node_kind::pogo_end);
-    auto v = chitri::verify(pins.g, pins.terminals, all_edges_per_net(pins, pin_routes), close_tol, p);
-    for (const auto& m : v.messages) EXPECT_EQ(m.find("same place"), std::string::npos) << m;
-    const auto [holes, hole_routes] = build(chitri::node_kind::hole);
-    v = chitri::verify(holes.g, holes.terminals, all_edges_per_net(holes, hole_routes), close_tol, p);
-    ASSERT_FALSE(v.messages.empty());
-    EXPECT_NE(v.messages[0].find("same place"), std::string::npos) << v.messages[0];
+    EXPECT_EQ(clear(two), clear(one));
+    return clear(two);
+}
+
+TEST(Verify, CablesCrossingOnOneSideAreRejected)
+{
+    EXPECT_FALSE(side_by_side_ok({{{0, 0}, {20, 0}}}, {{{10, -10}, {10, 10}}}));
+}
+
+TEST(Verify, CablesCloserThanOneCableAreRejected)
+{
+    EXPECT_FALSE(side_by_side_ok({{{0, 0}, {20, 0}}}, {{{10, 1.4}, {10, 10}}}));
+    EXPECT_TRUE(side_by_side_ok({{{0, 0}, {20, 0}}}, {{{10, 1.6}, {10, 10}}}));
+}
+
+TEST(Verify, CablesPassingAtNeighbouringPogoPinsAreRejected)
+{
+    // pins 2.54 apart, cables arriving from opposite sides
+    EXPECT_FALSE(side_by_side_ok({{{46.02, 12.39}, {41.88, 25.38}}}, {{{39.47, 29.88}, {43.15, 23.18}}},
+                                 chitri::node_kind::pogo_end));
 }
 
 }  // namespace
